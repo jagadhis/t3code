@@ -14,6 +14,7 @@ import {
 } from "../components/chat/threadDetailsPanelStyles";
 import { cn } from "../lib/utils";
 import { readLocalApi } from "../localApi";
+import { BriefDialog } from "./BriefDialog";
 import { useContinueBrief } from "./CrewPage";
 import {
   crewMemberName,
@@ -305,19 +306,20 @@ export function ThreadCrewCard({
                 size="xs"
                 variant="ghost"
                 part="row"
-                onClick={() => setShowBrief(!showBrief)}
+                onClick={() => setShowBrief(true)}
               >
                 <FileTextIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
                 <span className={cn("min-w-0 flex-1 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                  {showBrief ? "Hide brief" : "Read brief"}
+                  Read brief
                   <span className="font-normal text-muted-foreground"> · {brief}</span>
                 </span>
               </ThreadDetailsControl>
-              {showBrief ? (
-                <pre className="mx-2 max-h-72 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-2 text-2xs">
-                  {doc?.markdown ?? "Loading…"}
-                </pre>
-              ) : null}
+              <BriefDialog
+                brief={brief}
+                title={assignment.title}
+                open={showBrief}
+                onOpenChange={setShowBrief}
+              />
               <ThreadDetailsControl
                 size="xs"
                 variant="ghost"
