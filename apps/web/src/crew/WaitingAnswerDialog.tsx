@@ -25,16 +25,18 @@ export function WaitingAnswerDialog({
   item: CrewWaitingItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onRecorded: () => void;
+  onRecorded: (remaining: number) => void;
 }) {
-  const decisions = item.decisions ?? [];
+  const [answered, setAnswered] = useState<ReadonlyArray<string>>([]);
+  const allDecisions = item.decisions ?? [];
+  const decisions = allDecisions.filter((entry) => !answered.includes(entry.question));
   const [busy, setBusy] = useState(false);
-  const [custom, setCustom] = useState<number | null>(null);
+  const [custom, setCustom] = useState<string | null>(null);
   const [said, setSaid] = useState("");
 
   const send = async (
     action: "done" | "answer" | "park",
-    body: { said: string; decision?: number },
+    body: { said: string; question?: string },
   ) => {
     setBusy(true);
     const error = await postWaitingAction(action, { brief: item.brief, ...body });
@@ -46,8 +48,10 @@ export function WaitingAnswerDialog({
     toastManager.add({ type: "success", title: `Recorded on ${item.brief}` });
     setCustom(null);
     setSaid("");
-    onOpenChange(false);
-    onRecorded();
+    const left = body.question ? decisions.length - 1 : 0;
+    if (body.question) setAnswered([...answered, body.question]);
+    if (left <= 0) onOpenChange(false);
+    onRecorded(left);
   };
 
   return (
@@ -62,7 +66,13 @@ export function WaitingAnswerDialog({
         <DialogPanel>
           <div className="flex flex-col gap-4">
             <p className="whitespace-pre-wrap text-sm text-foreground">{item.action}</p>
-            {decisions.map((decision, index) => (
+            {allDecisions.length > 1 ? (
+              <p className="text-xs text-muted-foreground">
+                {decisions.length} of {allDecisions.length} decisions still open. Each answer is
+                recorded as you give it; the item leaves your list after the last one.
+              </p>
+            ) : null}
+            {decisions.map((decision) => (
               <div
                 key={decision.question}
                 className="flex flex-col gap-2 rounded-lg border border-border p-3"
@@ -87,7 +97,7 @@ export function WaitingAnswerDialog({
                       onClick={() =>
                         void send("done", {
                           said: `Accepted the recommendation: ${decision.recommendation}`,
-                          decision: index + 1,
+                          question: decision.question,
                         })
                       }
                     >
@@ -98,12 +108,14 @@ export function WaitingAnswerDialog({
                     size="compact"
                     variant="outline"
                     disabled={busy}
-                    onClick={() => setCustom(custom === index ? null : index)}
+                    onClick={() =>
+                      setCustom(custom === decision.question ? null : decision.question)
+                    }
                   >
                     Answer differently
                   </Button>
                 </div>
-                {custom === index ? (
+                {custom === decision.question ? (
                   <div className="flex flex-col gap-1.5">
                     <Textarea
                       value={said}
@@ -114,7 +126,7 @@ export function WaitingAnswerDialog({
                       <Button
                         size="compact"
                         disabled={busy || said.trim() === ""}
-                        onClick={() => void send("done", { said, decision: index + 1 })}
+                        onClick={() => void send("done", { said, question: decision.question })}
                       >
                         Send answer
                       </Button>
@@ -123,7 +135,7 @@ export function WaitingAnswerDialog({
                 ) : null}
               </div>
             ))}
-            {decisions.length === 0 ? (
+            {allDecisions.length === 0 ? (
               <div className="flex flex-col gap-1.5">
                 <Textarea value={said} onChange={(event) => setSaid(event.target.value)} rows={4} />
                 <div className="flex gap-1.5">
