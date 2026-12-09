@@ -35,8 +35,8 @@ const CrewWaitingItem = Schema.Struct({
   ageDays: Schema.Number,
   action: Schema.String,
   short: Schema.String,
-  blocks: Schema.optionalKey(Schema.String),
-  stream: Schema.optionalKey(Schema.String),
+  blocks: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  stream: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 export type CrewWaitingItem = typeof CrewWaitingItem.Type;
 
