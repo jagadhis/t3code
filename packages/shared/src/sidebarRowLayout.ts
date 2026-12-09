@@ -16,6 +16,7 @@ const SIDEBAR_ROW_ITEM_IDS = [
   "subagents",
   "time",
   "spacer",
+  "crew",
 ] as const;
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEM_IDS)[number];
 export type SidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
@@ -56,6 +57,7 @@ export const DEFAULT_STORED_SIDEBAR_ROW_LAYOUT: DefaultStoredSidebarRowLayout = 
     "subagents",
     "pullRequest",
     "issues",
+    "crew",
     "agents",
   ],
   hidden: ["branch:wide"],

@@ -42,6 +42,7 @@ export const SIDEBAR_ROW_ITEMS = [
     })`Time and status`,
   },
   { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },
+  { id: "crew", label: msg("Crew member and brief") },
 ] as const satisfies ReadonlyArray<{ readonly id: SidebarRowItemId; readonly label: unknown }>;
 
 /** The forms an item can take, in their default-first order; empty for items with one look. */
@@ -82,7 +83,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredSidebarRowLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues", "crew"],
   keep: ["middle", "bottom"],
 };
 

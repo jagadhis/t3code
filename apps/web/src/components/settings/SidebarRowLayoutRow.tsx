@@ -22,6 +22,7 @@ import {
   SquareDashedIcon,
   TerminalIcon,
   TypeIcon,
+  UsersIcon,
 } from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
@@ -860,6 +861,7 @@ const ITEM_ICONS: Record<Exclude<SidebarRowItemId, "spacer">, typeof TypeIcon> =
   issues: IssueGlyph.issue,
   agents: CpuIcon,
   time: ClockIcon,
+  crew: UsersIcon,
 };
 
 function ItemFace(props: { token: SidebarRowToken }) {
