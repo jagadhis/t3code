@@ -1,17 +1,32 @@
+/* oxlint-disable t3code/no-untranslated-copy -- the crew's own tool, English only; the Crew page strings are not in the translation catalog */
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
+import { useEffect, useState } from "react";
 
 import { isElectron } from "../env";
+import { useHandleNewThread } from "../hooks/useHandleNewThread";
+import { useProjects } from "../state/entities";
 import { useQuietThreadShells } from "../state/entities";
+import { Button } from "../components/ui/button";
+import { Textarea } from "../components/ui/textarea";
+import { toastManager } from "../components/ui/toast";
+import { readLocalApi } from "../localApi";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../components/WorkspaceBreadcrumb";
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { SidebarInset } from "../components/ui/sidebar";
+import { prLabel } from "./CrewChip";
 import {
+  crewContinuePrompt,
   crewMemberName,
+  fetchCrewBrief,
+  postWaitingAction,
+  type CrewBriefDocument,
+  type CrewPr,
+  type WaitingAction,
   useCrewThreads,
   useCrewWaiting,
   type CrewThread,
@@ -71,6 +86,15 @@ export function CrewPage() {
   const threads = useCrewThreads();
   const waiting = useCrewWaiting();
   const offline = threads === null || waiting === null;
+  const [member, setMember] = useState<string | null>(null);
+  const members = [
+    ...new Set([
+      ...(waiting?.waiting ?? []).map((item) => item.owner),
+      ...Object.values(threads?.threads ?? {}).flatMap((thread) =>
+        thread.member ? [thread.member] : [],
+      ),
+    ]),
+  ].toSorted();
 
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
@@ -95,8 +119,15 @@ export function CrewPage() {
               </p>
             ) : (
               <>
-                {waiting ? <WaitingSection items={waiting.waiting} /> : null}
-                {threads ? <CrewAtWorkSection payload={threads} /> : null}
+                <MemberFilter members={members} value={member} onChange={setMember} />
+                {waiting ? (
+                  <WaitingSection
+                    items={waiting.waiting.filter(
+                      (item) => member === null || item.owner === member,
+                    )}
+                  />
+                ) : null}
+                {threads ? <CrewAtWorkSection payload={threads} member={member} /> : null}
               </>
             )}
           </div>
@@ -106,8 +137,198 @@ export function CrewPage() {
   );
 }
 
-function WaitingSection({ items }: { items: ReadonlyArray<CrewWaitingItem> }) {
+function MemberFilter({
+  members,
+  value,
+  onChange,
+}: {
+  members: ReadonlyArray<string>;
+  value: string | null;
+  onChange: (member: string | null) => void;
+}) {
+  if (members.length < 2) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <Button
+        size="compact"
+        variant={value === null ? "default" : "outline"}
+        onClick={() => onChange(null)}
+      >
+        <T>Everyone</T>
+      </Button>
+      {members.map((member) => (
+        <Button
+          key={member}
+          size="compact"
+          variant={value === member ? "default" : "outline"}
+          onClick={() => onChange(value === member ? null : member)}
+        >
+          {crewMemberName(member)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+function useContinueBrief() {
+  const { handleNewThread, defaultProjectRef } = useHandleNewThread();
+  const projects = useProjects();
+  return (brief: string) => {
+    const workspace = projects.find(
+      (project) =>
+        project.archivedAt == null && project.workspaceRoot.replace(/\/+$/, "").endsWith("/agents"),
+    );
+    const ref = workspace
+      ? { environmentId: workspace.environmentId, projectId: workspace.id }
+      : defaultProjectRef;
+    if (!ref) {
+      toastManager.add({ type: "error", title: "No project to start the thread in" });
+      return;
+    }
+    void handleNewThread(ref, { prompt: crewContinuePrompt(brief) });
+  };
+}
+
+function PrBadges({ prs }: { prs: ReadonlyArray<CrewPr> }) {
+  return prs.map((pr) => (
+    <button
+      key={pr.ref}
+      type="button"
+      className={`rounded border border-border px-1.5 py-0.5 text-xs hover:bg-accent ${pr.checks === "failing" ? "text-destructive" : "text-secondary-label"}`}
+      onClick={() => void readLocalApi()?.shell.openExternal(pr.url)}
+    >
+      {pr.ref} · {prLabel(pr)}
+    </button>
+  ));
+}
+
+function BriefViewer({ brief }: { brief: string }) {
+  const [doc, setDoc] = useState<CrewBriefDocument | null | undefined>(undefined);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the brief text from the local feed while mounted and ignores a late answer after unmount
+  useEffect(() => {
+    let live = true;
+    void fetchCrewBrief(brief).then((next) => {
+      if (live) setDoc(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [brief]);
+  if (doc === undefined) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <T>Loading the brief…</T>
+      </p>
+    );
+  }
+  if (doc === null) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        <T>The brief could not be read.</T>
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-muted-foreground">{doc.path}</span>
+      <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">
+        {doc.markdown}
+      </pre>
+    </div>
+  );
+}
+
+function WaitingRow({ item }: { item: CrewWaitingItem }) {
   const gt = useGT();
+  const continueBrief = useContinueBrief();
+  const [mode, setMode] = useState<"answer" | "brief" | null>(null);
+  const [said, setSaid] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  const act = async (action: WaitingAction, body: { said?: string }) => {
+    setBusy(true);
+    const error = await postWaitingAction(action, { brief: item.brief, ...body });
+    setBusy(false);
+    if (error) {
+      toastManager.add({ type: "error", title: "Could not record that", description: error });
+      return;
+    }
+    toastManager.add({ type: "success", title: `Recorded on ${item.brief}` });
+    setGone(true);
+  };
+  return (
+    <li className="flex flex-col gap-1.5 px-3 py-2">
+      <div className="flex min-w-0 items-baseline gap-2">
+        <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+          {item.title ?? item.brief}
+        </span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+          {crewMemberName(item.owner)} ·{" "}
+          {gt({ context: "age in days, abbreviated" })`${{ days: item.ageDays }} d`}
+        </span>
+      </div>
+      <SharedTooltipTrigger
+        render={<span className="text-xs text-secondary-label" />}
+        label={<span className="block max-w-96">{item.action}</span>}
+      >
+        {item.short}
+      </SharedTooltipTrigger>
+      <div className="flex flex-wrap gap-1.5">
+        <Button
+          size="compact"
+          disabled={busy}
+          onClick={() => void act("done", { said: "Done, from the Crew page." })}
+        >
+          <T>Done</T>
+        </Button>
+        <Button
+          size="compact"
+          variant="outline"
+          disabled={busy}
+          onClick={() => setMode(mode === "answer" ? null : "answer")}
+        >
+          <T>Answer…</T>
+        </Button>
+        <Button
+          size="compact"
+          variant="outline"
+          disabled={busy}
+          onClick={() => void act("park", { said: "Parked from the Crew page." })}
+        >
+          <T>Park</T>
+        </Button>
+        <Button
+          size="compact"
+          variant="ghost"
+          onClick={() => setMode(mode === "brief" ? null : "brief")}
+        >
+          <T>Brief</T>
+        </Button>
+        <Button size="compact" variant="ghost" onClick={() => continueBrief(item.brief)}>
+          <T>Continue in a thread</T>
+        </Button>
+      </div>
+      {mode === "answer" ? (
+        <div className="flex flex-col gap-1.5">
+          <Textarea value={said} onChange={(event) => setSaid(event.target.value)} rows={3} />
+          <div>
+            <Button
+              size="compact"
+              disabled={busy || said.trim() === ""}
+              onClick={() => void act("answer", { said })}
+            >
+              <T>Send answer</T>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      {mode === "brief" ? <BriefViewer brief={item.brief} /> : null}
+    </li>
+  );
+}
+
+function WaitingSection({ items }: { items: ReadonlyArray<CrewWaitingItem> }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-sm font-medium text-foreground">
@@ -123,23 +344,7 @@ function WaitingSection({ items }: { items: ReadonlyArray<CrewWaitingItem> }) {
             <h3 className="text-xs font-medium text-muted-foreground">{group.kind}</h3>
             <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
               {group.rows.map((item) => (
-                <li key={`${item.brief}:${item.short}`} className="flex flex-col gap-0.5 px-3 py-2">
-                  <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                      {item.title ?? item.brief}
-                    </span>
-                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                      {crewMemberName(item.owner)} ·{" "}
-                      {gt({ context: "age in days, abbreviated" })`${{ days: item.ageDays }} d`}
-                    </span>
-                  </div>
-                  <SharedTooltipTrigger
-                    render={<span className="text-xs text-secondary-label" />}
-                    label={<span className="block max-w-96">{item.action}</span>}
-                  >
-                    {item.short}
-                  </SharedTooltipTrigger>
-                </li>
+                <WaitingRow key={`${item.brief}:${item.short}`} item={item} />
               ))}
             </ul>
           </div>
@@ -149,10 +354,19 @@ function WaitingSection({ items }: { items: ReadonlyArray<CrewWaitingItem> }) {
   );
 }
 
-function CrewAtWorkSection({ payload }: { payload: CrewThreadsPayload }) {
+function CrewAtWorkSection({
+  payload,
+  member,
+}: {
+  payload: CrewThreadsPayload;
+  member: string | null;
+}) {
+  const continueBrief = useContinueBrief();
   const navigate = useNavigate();
   const shells = useQuietThreadShells();
-  const groups = groupCrewAtWork(payload, shells);
+  const groups = groupCrewAtWork(payload, shells).filter(
+    ([name]) => member === null || name === member,
+  );
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-sm font-medium text-foreground">
@@ -181,13 +395,28 @@ function CrewAtWorkSection({ payload }: { payload: CrewThreadsPayload }) {
                       })
                     }
                   >
-                    <span className="truncate text-sm text-foreground">{shell.title}</span>
+                    <span className="truncate text-sm text-foreground">
+                      {shell.title}
+                      {crew.waiting ? <span className="text-warning"> ●</span> : null}
+                    </span>
                     {crew.brief ? (
                       <span className="truncate text-xs text-secondary-label">
                         {crew.stage ? `${crew.brief} · ${crew.stage}` : crew.brief}
                       </span>
                     ) : null}
                   </button>
+                  {crew.brief ? (
+                    <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2">
+                      <PrBadges prs={crew.prs ?? []} />
+                      <Button
+                        size="compact"
+                        variant="ghost"
+                        onClick={() => continueBrief(crew.brief!)}
+                      >
+                        <T>Continue in a new thread</T>
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

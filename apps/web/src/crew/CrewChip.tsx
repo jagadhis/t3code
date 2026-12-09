@@ -1,12 +1,33 @@
 import { T, Var } from "gt-react";
 
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
-import { crewMemberName, type CrewThreadAssignment } from "./crewFeed";
+import { crewMemberName, type CrewPr, type CrewThreadAssignment } from "./crewFeed";
+
+const checksGlyph = (pr: CrewPr) =>
+  pr.checks === "passing"
+    ? "✓"
+    : pr.checks === "failing"
+      ? "✗"
+      : pr.checks === "pending"
+        ? "…"
+        : "";
+
+export const prLabel = (pr: CrewPr) =>
+  `#${pr.ref.split("#")[1]}${checksGlyph(pr) ? ` ${checksGlyph(pr)}` : ""}${pr.review === "approved" ? " approved" : pr.review === "changes_requested" ? " changes requested" : ""}`;
 
 export function CrewChip({ assignment }: { assignment: CrewThreadAssignment }) {
   const name = crewMemberName(assignment.member);
+  const prs = assignment.prs ?? [];
+  const failing = prs.some((pr) => pr.checks === "failing");
   const label = (
     <span className="flex max-w-80 flex-col gap-0.5">
+      {assignment.waiting ? (
+        <span className="font-medium text-warning">
+          <T>
+            Waiting on you: <Var>{assignment.waiting}</Var>
+          </T>
+        </span>
+      ) : null}
       {assignment.brief ? <span className="font-medium">{assignment.brief}</span> : null}
       {assignment.title ? <span>{assignment.title}</span> : null}
       {assignment.next ? (
@@ -16,6 +37,11 @@ export function CrewChip({ assignment }: { assignment: CrewThreadAssignment }) {
           </T>
         </span>
       ) : null}
+      {prs.map((pr) => (
+        <span key={pr.ref} className="text-muted-foreground">
+          {pr.ref} · {prLabel(pr)}
+        </span>
+      ))}
       {!assignment.brief && !assignment.title && !assignment.next ? (
         <span>
           <T>
@@ -32,6 +58,10 @@ export function CrewChip({ assignment }: { assignment: CrewThreadAssignment }) {
     >
       {name}
       {assignment.stage ? ` · ${assignment.stage}` : null}
+      {prs[0] ? (
+        <span className={failing ? "text-destructive" : undefined}> · {prLabel(prs[0])}</span>
+      ) : null}
+      {assignment.waiting ? <span className="text-warning"> ●</span> : null}
     </SharedTooltipTrigger>
   );
 }

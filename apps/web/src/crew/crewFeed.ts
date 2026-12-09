@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-untranslated-copy -- feed protocol errors and the prompt we send to the crew, not UI copy */
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
@@ -11,12 +12,23 @@ const THREADS_POLL_MS = 20_000;
 const WAITING_POLL_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 5_000;
 
+const CrewPr = Schema.Struct({
+  ref: Schema.String,
+  url: Schema.String,
+  state: Schema.String,
+  checks: Schema.String,
+  review: Schema.NullOr(Schema.String),
+});
+export type CrewPr = typeof CrewPr.Type;
+
 const CrewThread = Schema.Struct({
   member: Schema.NullOr(Schema.String),
   brief: Schema.NullOr(Schema.String),
   title: Schema.NullOr(Schema.String),
   stage: Schema.NullOr(Schema.String),
   next: Schema.NullOr(Schema.String),
+  waiting: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  prs: Schema.optionalKey(Schema.Array(CrewPr)),
 });
 export type CrewThread = typeof CrewThread.Type;
 
@@ -94,7 +106,9 @@ const sameAssignment = (a: CrewThreadAssignment | null, b: CrewThreadAssignment 
     a.brief === b.brief &&
     a.title === b.title &&
     a.stage === b.stage &&
-    a.next === b.next);
+    a.next === b.next &&
+    a.waiting === b.waiting &&
+    JSON.stringify(a.prs ?? []) === JSON.stringify(b.prs ?? []));
 
 function readAssignment(
   payload: CrewThreadsPayload | null,
@@ -131,4 +145,45 @@ export function useCrewWaiting(): CrewWaitingPayload | null | undefined {
 
 export function crewMemberName(member: string): string {
   return member.charAt(0).toUpperCase() + member.slice(1);
+}
+
+export type WaitingAction = "done" | "answer" | "park" | "unpark" | "accept";
+
+/** The feed's one write: records Jags's answer on a brief through waiting-on-jags.ts. Resolves to an error message, or null on success. */
+export async function postWaitingAction(
+  action: WaitingAction,
+  body: { brief: string; said?: string; next?: string },
+): Promise<string | null> {
+  try {
+    const response = await fetch(`${crewFeedUrl}/v1/waiting/${action}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-crew-intent": "jags" },
+      body: JSON.stringify(body),
+    });
+    if (response.ok) return null;
+    const detail = (await response.json().catch(() => null)) as { error?: string } | null;
+    return detail?.error ?? `Crew feed answered ${response.status}`;
+  } catch {
+    return "Crew feed is offline.";
+  }
+}
+
+export interface CrewBriefDocument {
+  readonly key: string;
+  readonly path: string;
+  readonly markdown: string;
+}
+
+export async function fetchCrewBrief(key: string): Promise<CrewBriefDocument | null> {
+  try {
+    const response = await fetch(`${crewFeedUrl}/v1/brief/${encodeURIComponent(key)}`);
+    return response.ok ? ((await response.json()) as CrewBriefDocument) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The prompt a "continue" thread starts with; the crew's hooks route it to the brief. */
+export function crewContinuePrompt(brief: string): string {
+  return `Continue the brief ${brief}.`;
 }
