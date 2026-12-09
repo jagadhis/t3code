@@ -1,4 +1,10 @@
-import { ArrowLeftIcon, ArrowRightIcon, ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ChartNoAxesColumnIcon,
+  SettingsIcon,
+  UsersIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
 import { memo } from "react";
@@ -309,6 +315,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
               onClick={handleUsageClick}
             />
           ) : null}
+          <SidebarUtilityItem
+            icon={<UsersIcon />}
+            label={gt({ context: "sidebar link to the crew's agents and what waits on you" })`Crew`}
+            onClick={() => {
+              closeMobileSidebar();
+              void navigate({ to: "/crew" });
+            }}
+          />
         </>
       )}
       <SidebarThreadUndoNotice />
