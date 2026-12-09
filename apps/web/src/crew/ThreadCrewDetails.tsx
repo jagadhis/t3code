@@ -127,6 +127,7 @@ export function ThreadCrewCard({
   );
   const doc = loaded !== null && loaded.brief === brief ? loaded.doc : null;
   const [answering, setAnswering] = useState(false);
+  const [recorded, setRecorded] = useState(false);
   const [openUpdate, setOpenUpdate] = useState<string | null>(null);
   const [showBrief, setShowBrief] = useState(false);
 
@@ -180,7 +181,7 @@ export function ThreadCrewCard({
             {assignment.stage ? <StageTrack stage={assignment.stage} /> : null}
           </div>
 
-          {assignment.waiting ? (
+          {assignment.waiting && !recorded ? (
             <div className="mx-2 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/5 p-2.5">
               <div className="flex flex-col gap-0.5">
                 <span className="text-2xs font-medium text-warning">Waiting on you</span>
@@ -196,7 +197,7 @@ export function ThreadCrewCard({
                   item={waitingItem}
                   open={answering}
                   onOpenChange={setAnswering}
-                  onRecorded={() => undefined}
+                  onRecorded={(remaining) => setRecorded(remaining <= 0)}
                 />
               ) : null}
             </div>

@@ -162,7 +162,7 @@ export type WaitingAction = "done" | "answer" | "park" | "unpark" | "accept";
 /** The feed's one write: records Jags's answer on a brief through waiting-on-jags.ts. Resolves to an error message, or null on success. */
 export async function postWaitingAction(
   action: WaitingAction,
-  body: { brief: string; said?: string; next?: string; decision?: number },
+  body: { brief: string; said?: string; next?: string; question?: string },
 ): Promise<string | null> {
   try {
     const response = await fetch(`${crewFeedUrl}/v1/waiting/${action}`, {

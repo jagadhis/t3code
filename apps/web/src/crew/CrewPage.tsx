@@ -315,7 +315,7 @@ function WaitingRow({ item }: { item: CrewWaitingItem }) {
         item={item}
         open={mode === "answer"}
         onOpenChange={(open) => setMode(open ? "answer" : null)}
-        onRecorded={() => setGone(true)}
+        onRecorded={(remaining) => setGone(remaining <= 0)}
       />
       <BriefDialog
         brief={item.brief}
