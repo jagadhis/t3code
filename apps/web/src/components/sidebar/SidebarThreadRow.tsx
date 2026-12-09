@@ -144,6 +144,8 @@ import { InlineButton } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 import { Menu, MenuItem, MenuItemDetail, MenuPopup, MenuSeparator, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { CrewChip } from "../../crew/CrewChip";
+import { useCrewThreadAssignment } from "../../crew/crewFeed";
 import {
   SidebarThreadHostPressureIcon,
   SidebarThreadHostPressureLine,
@@ -1322,6 +1324,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         side="right"
       />
     ) : null;
+  const crewAssignment = useCrewThreadAssignment(thread.id);
   const firstIssue = thread.issues?.[0];
   const issueCount = thread.issues?.length ?? 0;
   const issueState = useSidebarLinkedIssueState(
@@ -1637,6 +1640,8 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         return prBadge;
       case "issues":
         return issueBadge;
+      case "crew":
+        return crewAssignment ? <CrewChip assignment={crewAssignment} /> : null;
       case "agents":
         return (
           <span

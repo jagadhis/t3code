@@ -27,6 +27,7 @@ export const SIDEBAR_ROW_ITEMS = [
     })`Time and status`,
   },
   { id: "spacer", label: msg({ context: "flexible empty space in a layout" })`Spacer` },
+  { id: "crew", label: msg("Crew member and brief") },
 ] as const;
 
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
@@ -86,6 +87,7 @@ const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
     "subagents",
     "pullRequest",
     "issues",
+    "crew",
     "agents",
   ],
   hidden: ["branch:wide"],
@@ -108,7 +110,7 @@ export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
-  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues"],
+  hidden: ["projectName", "branch:wide", "terminals", "subagents", "issues", "crew"],
   keep: ["middle", "bottom"],
 };
 
