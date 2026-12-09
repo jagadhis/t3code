@@ -4,7 +4,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { useNavigate } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import { T, useGT } from "gt-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { isElectron } from "../env";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
@@ -19,13 +19,12 @@ import { WorkspaceBreadcrumb, WorkspaceBreadcrumbItem } from "../components/Work
 import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { SidebarInset } from "../components/ui/sidebar";
+import { BriefDialog } from "./BriefDialog";
 import { prLabel } from "./CrewChip";
 import {
   crewContinuePrompt,
   crewMemberName,
-  fetchCrewBrief,
   postWaitingAction,
-  type CrewBriefDocument,
   type CrewPr,
   type WaitingAction,
   useCrewThreads,
@@ -247,42 +246,6 @@ function PrBadges({ prs }: { prs: ReadonlyArray<CrewPr> }) {
   ));
 }
 
-function BriefViewer({ brief }: { brief: string }) {
-  const [doc, setDoc] = useState<CrewBriefDocument | null | undefined>(undefined);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- loads the brief text from the local feed while mounted and ignores a late answer after unmount
-  useEffect(() => {
-    let live = true;
-    void fetchCrewBrief(brief).then((next) => {
-      if (live) setDoc(next);
-    });
-    return () => {
-      live = false;
-    };
-  }, [brief]);
-  if (doc === undefined) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        <T>Loading the brief…</T>
-      </p>
-    );
-  }
-  if (doc === null) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        <T>The brief could not be read.</T>
-      </p>
-    );
-  }
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{doc.path}</span>
-      <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">
-        {doc.markdown}
-      </pre>
-    </div>
-  );
-}
-
 function WaitingRow({ item }: { item: CrewWaitingItem }) {
   const gt = useGT();
   const continueBrief = useContinueBrief();
@@ -368,7 +331,12 @@ function WaitingRow({ item }: { item: CrewWaitingItem }) {
           </div>
         </div>
       ) : null}
-      {mode === "brief" ? <BriefViewer brief={item.brief} /> : null}
+      <BriefDialog
+        brief={item.brief}
+        title={item.title}
+        open={mode === "brief"}
+        onOpenChange={(open) => setMode(open ? "brief" : null)}
+      />
     </li>
   );
 }
