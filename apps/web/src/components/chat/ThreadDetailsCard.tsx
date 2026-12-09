@@ -17,6 +17,9 @@ import {
   THREAD_DETAILS_CARD_GAP,
   resolveThreadDetailsCardDensity,
 } from "./threadDetailsCardLayout";
+import { ThreadCrewCard } from "../../crew/ThreadCrewDetails";
+import { useClientSettings } from "../../hooks/useSettings";
+import { resolveThreadDetailsVisibility } from "./threadDetailsItems";
 import { observeResize } from "../../lib/observeResize";
 import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
 
@@ -117,7 +120,7 @@ export function ThreadDetailsCard({
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        "dropdown-glass isolate contain-paint grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
         mode === "popover" &&
           "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
@@ -128,6 +131,16 @@ export function ThreadDetailsCard({
       <ScrollArea scrollFade className="min-h-0">
         <div ref={setContentElement}>{children(density)}</div>
       </ScrollArea>
+    </div>
+  );
+  const showCrew = useClientSettings(resolveThreadDetailsVisibility).crew;
+  // The crew's own card sits under the details card, never inside it; both share the column's height.
+  const stack = (
+    <div className="flex max-h-full min-h-0 flex-col gap-2">
+      {card}
+      {showCrew ? (
+        <ThreadCrewCard threadId={threadId} maxHeight={Math.max(160, Math.round(height * 0.45))} />
+      ) : null}
     </div>
   );
   return (
@@ -177,7 +190,7 @@ export function ThreadDetailsCard({
           data-density={density}
           data-thread-details-panel="inline"
         >
-          {card}
+          {stack}
         </aside>
       ) : null}
       {/* Rendered in both modes: base-ui keeps a popup that unmounts mid-open
@@ -203,7 +216,7 @@ export function ThreadDetailsCard({
       >
         {mode === "popover" ? (
           <div data-density={density} data-thread-details-panel="popover">
-            {card}
+            {stack}
           </div>
         ) : null}
       </PopoverPopup>
