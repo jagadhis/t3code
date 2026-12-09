@@ -205,7 +205,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           repositories: offersGit && density !== "essential" && visible.repositories,
         };
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
-          crew: visible.crew ? <ThreadCrewDetails threadId={props.threadId} /> : null,
           environment: show.environment ? (
             <BranchToolbar
               layout="panel"
@@ -323,6 +322,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
+          crew: visible.crew ? <ThreadCrewDetails threadId={props.threadId} /> : null,
         };
         return (
           <>
