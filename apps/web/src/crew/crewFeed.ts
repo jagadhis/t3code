@@ -168,8 +168,17 @@ export async function postWaitingAction(
   }
 }
 
+export interface CrewBriefUpdate {
+  readonly file: string;
+  readonly date: string;
+  readonly title: string;
+  readonly by: string | null;
+  readonly outcome: string;
+}
+
 export interface CrewBriefDocument {
   readonly key: string;
+  readonly updates?: ReadonlyArray<CrewBriefUpdate>;
   readonly path: string;
   readonly markdown: string;
 }
