@@ -38,6 +38,14 @@ const CrewThreadsPayload = Schema.Struct({
 });
 export type CrewThreadsPayload = typeof CrewThreadsPayload.Type;
 
+const CrewDecision = Schema.Struct({
+  question: Schema.String,
+  recommendation: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  reason: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  onlyJags: Schema.optionalKey(Schema.NullOr(Schema.String)),
+});
+export type CrewDecision = typeof CrewDecision.Type;
+
 const CrewWaitingItem = Schema.Struct({
   brief: Schema.String,
   title: Schema.NullOr(Schema.String),
@@ -47,6 +55,8 @@ const CrewWaitingItem = Schema.Struct({
   ageDays: Schema.Number,
   action: Schema.String,
   short: Schema.String,
+  ask: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  decisions: Schema.optionalKey(Schema.Array(CrewDecision)),
   blocks: Schema.optionalKey(Schema.NullOr(Schema.String)),
   stream: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
@@ -152,7 +162,7 @@ export type WaitingAction = "done" | "answer" | "park" | "unpark" | "accept";
 /** The feed's one write: records Jags's answer on a brief through waiting-on-jags.ts. Resolves to an error message, or null on success. */
 export async function postWaitingAction(
   action: WaitingAction,
-  body: { brief: string; said?: string; next?: string },
+  body: { brief: string; said?: string; next?: string; decision?: number },
 ): Promise<string | null> {
   try {
     const response = await fetch(`${crewFeedUrl}/v1/waiting/${action}`, {

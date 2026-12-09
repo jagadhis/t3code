@@ -11,7 +11,6 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useProjects, useThreadUpdatedAt } from "../state/entities";
 import { useQuietThreadShells } from "../state/entities";
 import { Button } from "../components/ui/button";
-import { Textarea } from "../components/ui/textarea";
 import { toastManager } from "../components/ui/toast";
 import { readLocalApi } from "../localApi";
 import { buildThreadRouteParams } from "../threadRoutes";
@@ -20,6 +19,7 @@ import { WorkspacePageHeader } from "../components/WorkspacePageHeader";
 import { SharedTooltipTrigger } from "../components/ui/shared-tooltip";
 import { SidebarInset } from "../components/ui/sidebar";
 import { BriefDialog } from "./BriefDialog";
+import { WaitingAnswerDialog } from "./WaitingAnswerDialog";
 import { prLabel } from "./CrewChip";
 import {
   crewContinuePrompt,
@@ -250,7 +250,6 @@ function WaitingRow({ item }: { item: CrewWaitingItem }) {
   const gt = useGT();
   const continueBrief = useContinueBrief();
   const [mode, setMode] = useState<"answer" | "brief" | null>(null);
-  const [said, setSaid] = useState("");
   const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState(false);
   if (gone) return null;
@@ -290,13 +289,8 @@ function WaitingRow({ item }: { item: CrewWaitingItem }) {
         >
           <T>Done</T>
         </Button>
-        <Button
-          size="compact"
-          variant="outline"
-          disabled={busy}
-          onClick={() => setMode(mode === "answer" ? null : "answer")}
-        >
-          <T>Answer…</T>
+        <Button size="compact" disabled={busy} onClick={() => setMode("answer")}>
+          <T>Review and answer</T>
         </Button>
         <Button
           size="compact"
@@ -317,20 +311,12 @@ function WaitingRow({ item }: { item: CrewWaitingItem }) {
           <T>Continue in a thread</T>
         </Button>
       </div>
-      {mode === "answer" ? (
-        <div className="flex flex-col gap-1.5">
-          <Textarea value={said} onChange={(event) => setSaid(event.target.value)} rows={3} />
-          <div>
-            <Button
-              size="compact"
-              disabled={busy || said.trim() === ""}
-              onClick={() => void act("answer", { said })}
-            >
-              <T>Send answer</T>
-            </Button>
-          </div>
-        </div>
-      ) : null}
+      <WaitingAnswerDialog
+        item={item}
+        open={mode === "answer"}
+        onOpenChange={(open) => setMode(open ? "answer" : null)}
+        onRecorded={() => setGone(true)}
+      />
       <BriefDialog
         brief={item.brief}
         title={item.title}
