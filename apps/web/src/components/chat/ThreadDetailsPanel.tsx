@@ -232,7 +232,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           showGitControls: props.offersWorkspaceModes,
         } satisfies ComponentProps<typeof BranchToolbar>;
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
-          crew: visible.crew ? <ThreadCrewDetails threadId={props.threadId} /> : null,
           environment: show.environment ? (
             <BranchToolbar
               {...runContextProps}
@@ -359,6 +358,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
+          crew: visible.crew ? <ThreadCrewDetails threadId={props.threadId} /> : null,
         };
         return (
           <>
