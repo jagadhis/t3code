@@ -2,12 +2,13 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { useNavigate } from "@tanstack/react-router";
+import * as DateTime from "effect/DateTime";
 import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { isElectron } from "../env";
 import { useHandleNewThread } from "../hooks/useHandleNewThread";
-import { useProjects } from "../state/entities";
+import { useProjects, useThreadUpdatedAt } from "../state/entities";
 import { useQuietThreadShells } from "../state/entities";
 import { Button } from "../components/ui/button";
 import { Textarea } from "../components/ui/textarea";
@@ -119,6 +120,7 @@ export function CrewPage() {
               </p>
             ) : (
               <>
+                <TodayStrip threads={threads} waiting={waiting} />
                 <MemberFilter members={members} value={member} onChange={setMember} />
                 {waiting ? (
                   <WaitingSection
@@ -135,6 +137,49 @@ export function CrewPage() {
       </div>
     </SidebarInset>
   );
+}
+
+function TodayStrip({
+  threads,
+  waiting,
+}: {
+  threads: CrewThreadsPayload | null | undefined;
+  waiting: { readonly waiting: ReadonlyArray<CrewWaitingItem> } | null | undefined;
+}) {
+  const items = waiting?.waiting ?? [];
+  const rows = Object.values(threads?.threads ?? {}).filter((thread) => thread.member);
+  const sprint = items.filter((item) => item.stream === "sprint").length;
+  const old = items.filter((item) => item.ageDays >= 3).length;
+  const failing = rows
+    .flatMap((thread) => thread.prs ?? [])
+    .filter((pr) => pr.checks === "failing");
+  const stat = (value: number, label: string, tone?: string) => (
+    <div className="flex min-w-24 flex-col rounded-md border border-border px-3 py-2">
+      <span
+        className={`text-lg font-medium tabular-nums ${value > 0 && tone ? tone : "text-foreground"}`}
+      >
+        {value}
+      </span>
+      <span className="text-xs text-muted-foreground">{label}</span>
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap gap-2">
+      {stat(items.length, "waiting on you", "text-warning")}
+      {stat(sprint, "in the sprint")}
+      {stat(old, "waiting 3+ days", "text-warning")}
+      {stat(rows.length, "crew threads")}
+      {stat(failing.length, "PRs failing checks", "text-destructive")}
+    </div>
+  );
+}
+
+function StaleBadge({ shell, now }: { shell: EnvironmentThreadShell; now: number }) {
+  const updated = useThreadUpdatedAt(scopeThreadRef(shell.environmentId, shell.id));
+  if (updated === null) return null;
+  const days = Math.floor((now - DateTime.toEpochMillis(updated)) / 86_400_000);
+  if (days < 1) return null;
+  return <span className="shrink-0 text-xs text-warning">idle {days} d</span>;
 }
 
 function MemberFilter({
@@ -170,7 +215,7 @@ function MemberFilter({
   );
 }
 
-function useContinueBrief() {
+export function useContinueBrief() {
   const { handleNewThread, defaultProjectRef } = useHandleNewThread();
   const projects = useProjects();
   return (brief: string) => {
@@ -395,9 +440,12 @@ function CrewAtWorkSection({
                       })
                     }
                   >
-                    <span className="truncate text-sm text-foreground">
-                      {shell.title}
-                      {crew.waiting ? <span className="text-warning"> ●</span> : null}
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                        {shell.title}
+                        {crew.waiting ? <span className="text-warning"> ●</span> : null}
+                      </span>
+                      <StaleBadge shell={shell} now={Date.parse(payload.generatedAt)} />
                     </span>
                     {crew.brief ? (
                       <span className="truncate text-xs text-secondary-label">
