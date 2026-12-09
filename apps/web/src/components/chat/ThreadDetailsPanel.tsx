@@ -44,6 +44,7 @@ import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useServerConfigs } from "../../state/entities";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
+import { ThreadCrewDetails } from "../../crew/ThreadCrewDetails";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { cn } from "../../lib/utils";
 import { SlidersHorizontalIcon } from "lucide-react";
@@ -204,6 +205,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           repositories: offersGit && density !== "essential" && visible.repositories,
         };
         const blocks: Record<ThreadDetailsBlockId, ReactNode> = {
+          crew: visible.crew ? <ThreadCrewDetails threadId={props.threadId} /> : null,
           environment: show.environment ? (
             <BranchToolbar
               layout="panel"
