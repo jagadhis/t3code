@@ -6,8 +6,6 @@ import { Button } from "../components/ui/button";
 import { ThreadDetailsControl } from "../components/chat/ThreadDetailsControl";
 import { PullRequestGlyph } from "../components/pullRequest/pullRequestIcons";
 import { ScrollArea } from "../components/ui/scroll-area";
-import { Textarea } from "../components/ui/textarea";
-import { toastManager } from "../components/ui/toast";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
   THREAD_DETAILS_PANEL_LABEL_CLASS,
@@ -16,11 +14,12 @@ import { cn } from "../lib/utils";
 import { readLocalApi } from "../localApi";
 import { BriefDialog } from "./BriefDialog";
 import { useContinueBrief } from "./CrewPage";
+import { WaitingAnswerDialog } from "./WaitingAnswerDialog";
 import {
   crewMemberName,
   fetchCrewBrief,
-  postWaitingAction,
   useCrewThreadAssignment,
+  useCrewWaiting,
   type CrewBriefDocument,
   type CrewPr,
 } from "./crewFeed";
@@ -122,13 +121,12 @@ export function ThreadCrewCard({
   const assignment = useCrewThreadAssignment(threadId);
   const continueBrief = useContinueBrief();
   const brief = assignment?.brief ?? null;
+  const waitingItem = useCrewWaiting()?.waiting.find((entry) => entry.brief === brief) ?? null;
   const [loaded, setLoaded] = useState<{ brief: string; doc: CrewBriefDocument | null } | null>(
     null,
   );
   const doc = loaded !== null && loaded.brief === brief ? loaded.doc : null;
   const [answering, setAnswering] = useState(false);
-  const [said, setSaid] = useState("");
-  const [busy, setBusy] = useState(false);
   const [openUpdate, setOpenUpdate] = useState<string | null>(null);
   const [showBrief, setShowBrief] = useState(false);
 
@@ -148,19 +146,6 @@ export function ThreadCrewCard({
 
   if (!assignment) return null;
 
-  const act = async (action: "done" | "answer", body: { said: string }) => {
-    if (!brief) return;
-    setBusy(true);
-    const error = await postWaitingAction(action, { brief, ...body });
-    setBusy(false);
-    if (error) {
-      toastManager.add({ type: "error", title: "Could not record that", description: error });
-      return;
-    }
-    toastManager.add({ type: "success", title: `Recorded on ${brief}` });
-    setAnswering(false);
-    setSaid("");
-  };
   const prs = assignment.prs ?? [];
   const updates = doc?.updates?.slice(0, 3) ?? [];
 
@@ -202,39 +187,17 @@ export function ThreadCrewCard({
                 <span className="text-xs text-foreground">{assignment.waiting}</span>
               </div>
               <div className="flex gap-1.5">
-                <Button
-                  size="compact"
-                  disabled={busy}
-                  onClick={() => void act("done", { said: "Done, from the thread panel." })}
-                >
-                  Done
-                </Button>
-                <Button
-                  size="compact"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => setAnswering(!answering)}
-                >
-                  Answer…
+                <Button size="compact" onClick={() => setAnswering(true)}>
+                  Review and answer
                 </Button>
               </div>
-              {answering ? (
-                <div className="flex flex-col gap-1.5">
-                  <Textarea
-                    value={said}
-                    onChange={(event) => setSaid(event.target.value)}
-                    rows={3}
-                  />
-                  <div>
-                    <Button
-                      size="compact"
-                      disabled={busy || said.trim() === ""}
-                      onClick={() => void act("answer", { said })}
-                    >
-                      Send answer
-                    </Button>
-                  </div>
-                </div>
+              {waitingItem ? (
+                <WaitingAnswerDialog
+                  item={waitingItem}
+                  open={answering}
+                  onOpenChange={setAnswering}
+                  onRecorded={() => undefined}
+                />
               ) : null}
             </div>
           ) : null}
