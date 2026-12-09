@@ -43,7 +43,6 @@ import { useProject } from "../../state/entities";
 import { serverEnvironment } from "../../state/server";
 import { filesystemEnvironment } from "../../state/filesystem";
 import { useEnvironmentQuery } from "../../state/query";
-import { ThreadCrewDetails } from "../../crew/ThreadCrewDetails";
 import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { shortcutLabelForCommand } from "../../keybindings";
@@ -358,7 +357,6 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
-          crew: visible.crew ? <ThreadCrewDetails threadId={props.threadId} /> : null,
         };
         return (
           <>
