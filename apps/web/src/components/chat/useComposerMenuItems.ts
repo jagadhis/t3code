@@ -61,7 +61,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   CLE_USAGE_SKILLS,
   rangerMenuSlash,
-  USAGE_DE_DEPART,
+  SANS_USAGE,
   UsageSkills,
   type GroupeSlash,
   type SectionSlash,
@@ -137,7 +137,7 @@ export function useComposerMenuItems({
   const messages = useMessages();
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
-  const [usageSkills] = useLocalStorage(CLE_USAGE_SKILLS, USAGE_DE_DEPART, UsageSkills);
+  const [usageSkills] = useLocalStorage(CLE_USAGE_SKILLS, SANS_USAGE, UsageSkills);
   const composerTriggerKind = composerTrigger?.kind ?? null;
   const pathTriggerQuery =
     composerTrigger?.kind === "path" ? composerSearchQuery(composerTrigger) : "";

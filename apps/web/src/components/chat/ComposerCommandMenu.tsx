@@ -519,6 +519,10 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
           ) : null}
         </span>
       )}
+      {/* Where a skill comes from, so a repository's own cannot pass for a built-in. */}
+      {props.triggerKind === "slash-command" && skillSourceKind ? (
+        <SkillSourceBadge kind={skillSourceKind} showSkillSuffix={false} />
+      ) : null}
       {props.item.type === "menu-section" && props.item.section !== null ? (
         <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0 text-secondary-label" />
       ) : null}

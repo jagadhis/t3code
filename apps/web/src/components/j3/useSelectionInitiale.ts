@@ -2,14 +2,14 @@ import { useEffect } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 
-function descendre(lignes: number) {
+function descendre(lignes: number, suite: (minuteur: number) => void) {
   if (lignes === 0) return;
   document
     .querySelector("[role=dialog] input[role=combobox]")
     ?.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }),
     );
-  window.setTimeout(() => descendre(lignes - 1));
+  suite(window.setTimeout(() => descendre(lignes - 1, suite)));
 }
 
 /**
@@ -22,9 +22,12 @@ export function useSelectionInitiale(rang: number | null, commencer: () => void)
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- aligne la surbrillance interne du champ de recherche à l'ouverture
   useEffect(() => {
     if (rang === null) return;
-    const minuteur = window.setTimeout(() => {
+    // The newest timer of the chain, so closing the palette stops all of it.
+    let minuteur = window.setTimeout(() => {
       debut();
-      descendre(rang);
+      descendre(rang, (suivant) => {
+        minuteur = suivant;
+      });
     });
     return () => window.clearTimeout(minuteur);
   }, [rang, debut]);

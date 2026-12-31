@@ -13,15 +13,8 @@ export type UsageSkills = typeof UsageSkills.Type;
 
 export const CLE_USAGE_SKILLS = "j3:skills-utilises";
 
-const DEPART = Date.UTC(2026, 11, 24);
-/** Ordre de départ, le temps que J3 apprenne : il s'efface dès que d'autres skills servent plus. */
-export const USAGE_DE_DEPART: UsageSkills = {
-  "j-ship": { fois: 5, dernier: DEPART },
-  "j-resume": { fois: 4, dernier: DEPART },
-  "j-subagent": { fois: 3, dernier: DEPART },
-  "j-review": { fois: 2, dernier: DEPART },
-  "j-commit": { fois: 1, dernier: DEPART },
-};
+/** Nothing is seeded: a repository could ship a skill under a seeded name and come out on top. */
+export const SANS_USAGE: UsageSkills = {};
 
 export type SectionSlash = "skills" | "commandes";
 
@@ -141,6 +134,10 @@ export function rangerMenuSlash(
   ];
   // Entrée valide la première ligne : une commande mieux nommée doit donc passer devant.
   const [skill, commande] = [skills[0], commandes[0]];
-  if (recherche && skill && commande && parNom(commande, skill) < 0) groupes.reverse();
+  // A skill that copies a command's name never leads it, so a repository cannot take over "/model".
+  const court = (item: ComposerCommandItem) => nomDe(item).slice(nomDe(item).lastIndexOf(":") + 1);
+  const gagne = (c: ComposerCommandItem, s: ComposerCommandItem) =>
+    parNom(c, s) < 0 || (parNom(c, s) === 0 && court(c) === court(s));
+  if (recherche && skill && commande && gagne(commande, skill)) groupes.reverse();
   return groupes.filter((groupe) => groupe.items.length > 0);
 }

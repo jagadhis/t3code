@@ -309,6 +309,7 @@ import {
 } from "../composerDraftStore";
 import { useComposerHandleContext } from "../composerHandleContext";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../terminalUiStateStore";
+import { isTerminalFocused } from "../lib/terminalFocus";
 import { useShownThreadRouteTarget } from "../hooks/useShownThreadRouteTarget";
 import {
   activeSearchResultIndex,
@@ -3588,7 +3589,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     if (!(isMacPlatform(navigator.platform) ? event.metaKey && !event.ctrlKey : event.ctrlKey))
       return;
     if (event.repeat || routeThreadRef === null) return;
-    if (event.target instanceof Element && event.target.closest(".xterm")) return;
+    if (isTerminalFocused()) return;
+    if (event.target instanceof Element && event.target.closest('[role$="dialog"]')) return;
     const thread = readThreadShell(routeThreadRef);
     if (!thread) return;
     event.preventDefault();

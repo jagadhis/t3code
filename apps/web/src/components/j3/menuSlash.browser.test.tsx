@@ -10,9 +10,18 @@ import { render } from "../../../test/render";
 import { ComposerCommandMenu, type ComposerCommandItem } from "../chat/ComposerCommandMenu";
 import { ComposerCommandMenuLayer } from "../chat/ComposerCommandMenuLayer";
 import { ScrollToEndButton } from "../chat/TimelineOverlays";
-import { rangerMenuSlash, USAGE_DE_DEPART } from "./menuSlash.logic";
+import { rangerMenuSlash } from "./menuSlash.logic";
 
 const provider = ProviderDriverKind.make("claudeAgent");
+const DEPART = Date.UTC(2026, 11, 24);
+const USAGE_DE_DEPART: Record<string, { fois: number; dernier: number }> = {
+  "j-ship": { fois: 5, dernier: DEPART },
+  "j-resume": { fois: 4, dernier: DEPART },
+  "j-subagent": { fois: 3, dernier: DEPART },
+  "j-review": { fois: 2, dernier: DEPART },
+  "j-commit": { fois: 1, dernier: DEPART },
+};
+
 const skills = ["j-ship", "j-resume", "j-subagent", "j-review", "j-commit", "docs"];
 const commandes = ["model", "clear", "compact", "usage", "doctor", "design-sync"];
 const ITEMS: ComposerCommandItem[] = [
@@ -88,7 +97,7 @@ it("montre la description à droite de la ligne visée, et choisit au clic", asy
   const onSelect = vi.fn();
   await page.viewport(900, 620);
   await using _screen = await render(<Menu query="d" onSelect={onSelect} />);
-  const ligne = page.getByRole("option", { name: "docs" });
+  const ligne = page.getByRole("option", { name: /^docs/ });
   await userEvent.hover(ligne);
   await vi.waitFor(() => expect(infobulle()?.textContent).toContain("Description de docs"));
   await vi.waitFor(() =>

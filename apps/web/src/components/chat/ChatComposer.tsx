@@ -177,7 +177,7 @@ import { useComposerMenuItems } from "./useComposerMenuItems";
 import {
   CLE_USAGE_SKILLS,
   noterSkill,
-  USAGE_DE_DEPART,
+  SANS_USAGE,
   UsageSkills,
   type SectionSlash,
 } from "../j3/menuSlash.logic";
@@ -2758,7 +2758,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       writeLocalStorageValue(
         CLE_USAGE_SKILLS,
         (usage) => noterSkill(usage, nom, Date.now()),
-        USAGE_DE_DEPART,
+        SANS_USAGE,
         UsageSkills,
       );
     }

@@ -7,7 +7,7 @@ import {
   nextComposerMenuIndex,
   resolveComposerMenuActiveItemId,
 } from "../chat/composerMenuHighlight";
-import { type GroupeSlash, noterSkill, rangerMenuSlash, USAGE_DE_DEPART } from "./menuSlash.logic";
+import { type GroupeSlash, noterSkill, rangerMenuSlash } from "./menuSlash.logic";
 
 const provider = ProviderDriverKind.make("claudeAgent");
 const MAINTENANT = Date.UTC(2026, 11, 25);
@@ -31,6 +31,15 @@ const commande = (name: string): ComposerCommandItem => ({
 });
 const labels = (groupes: ReadonlyArray<GroupeSlash>) =>
   groupes.flatMap(({ items }) => items.map((item) => item.label));
+
+const DEPART = Date.UTC(2026, 11, 24);
+const USAGE_DE_DEPART: Record<string, { fois: number; dernier: number }> = {
+  "j-ship": { fois: 5, dernier: DEPART },
+  "j-resume": { fois: 4, dernier: DEPART },
+  "j-subagent": { fois: 3, dernier: DEPART },
+  "j-review": { fois: 2, dernier: DEPART },
+  "j-commit": { fois: 1, dernier: DEPART },
+};
 
 const SKILLS = ["anthropic-skills:docx", "j-apex", "j-commit", "j-resume", "j-review", "j-ship"];
 const ITEMS = [commande("goal"), commande("compact"), ...[...SKILLS, "j-subagent"].map(skill)];
@@ -83,6 +92,14 @@ describe("rangerMenuSlash", () => {
       "/model",
       "All commands",
     ]);
+  });
+
+  it("lets a command win a tie on the name over a repository's skill", () => {
+    const items = [skill("model"), commande("model")];
+    for (const typed of ["mod", "model"]) {
+      const first = rangerMenuSlash(mSource, items, {}, null, MAINTENANT, typed)[0]?.items[0];
+      expect(first?.type).toBe("provider-slash-command");
+    }
   });
 
   it("n'ajoute aucune entrée quand rien n'est caché", () => {
