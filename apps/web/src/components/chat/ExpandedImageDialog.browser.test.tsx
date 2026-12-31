@@ -92,8 +92,13 @@ describe("ExpandedImageDialog", () => {
       await expect.element(previous).toHaveAttribute("aria-disabled", "true");
       await expect.element(page.getByRole("img", { name: "red.svg" })).toBeVisible();
       // The dialog takes focus a moment after it shows; until then the page gets the key.
-      const popup = document.querySelector('[data-slot="dialog-popup"]');
-      await vi.waitFor(() => expect(popup?.contains(document.activeElement)).toBe(true));
+      await vi.waitFor(() =>
+        expect(
+          document
+            .querySelector('[data-slot="media-dialog-popup"]')
+            ?.contains(document.activeElement),
+        ).toBe(true),
+      );
       await userEvent.keyboard("{ArrowRight}");
       await expect.element(page.getByRole("img", { name: "green.svg" })).toBeVisible();
       await expect.element(next).toHaveAttribute("aria-disabled", "true");
@@ -101,7 +106,7 @@ describe("ExpandedImageDialog", () => {
       await expect.element(page.getByRole("img", { name: "green.svg" })).toBeVisible();
       // The image left behind is removed once it has slid away.
       await vi.waitFor(() =>
-        expect(document.querySelectorAll('[data-slot="dialog-popup"] img')).toHaveLength(1),
+        expect(document.querySelectorAll('[data-slot="media-dialog-popup"] img')).toHaveLength(1),
       );
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());

@@ -158,7 +158,7 @@ export function ThreadDetailsCard({
     <div
       className={cn(
         "isolate contain-paint grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden",
-        mode === "inline" && "h-full border-s border-border/70 bg-background",
+        mode === "inline" && "flex-1",
         mode === "popover" &&
           "dropdown-glass rounded-2xl max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
@@ -176,7 +176,12 @@ export function ThreadDetailsCard({
   const showCrew = useClientSettings(resolveThreadDetailsVisibility).crew;
   // The crew's own card sits under the details card, never inside it; both share the column's height.
   const stack = (
-    <div className="flex max-h-full min-h-0 flex-col gap-2">
+    <div
+      className={cn(
+        "flex max-h-full min-h-0 flex-col gap-2",
+        mode === "inline" && "h-full border-s border-border/70 bg-background",
+      )}
+    >
       {card}
       {showCrew ? (
         <ThreadCrewCard threadId={threadId} maxHeight={Math.max(160, Math.round(height * 0.45))} />

@@ -718,6 +718,62 @@ it.each([
   expect(chips.slice(-2)).toEqual([name, "later.txt"]);
 });
 
+it("J3: removes an image the text names without asking", async () => {
+  const target = DraftId.make("intake-remove-image");
+  const file = pastedImage();
+  const image: ComposerImageAttachment = {
+    type: "image",
+    id: "image-a",
+    name: file.name,
+    mimeType: file.type,
+    sizeBytes: file.size,
+    file,
+    previewUrl: "",
+  };
+  const remove = vi.fn();
+  const focus = vi.fn();
+  const input = {
+    activeThreadId: ThreadId.make("thread"),
+    activePendingProgress: null,
+    activePendingIsResponding: false,
+    pendingUserInputs: [],
+    supportsQuestionAttachments: false,
+    isLiteralPendingAnswer: false,
+    projectSelectionRequired: false,
+    questionAttachmentTarget: null,
+    attachmentTargetKey: target,
+    attachmentDraftTarget: target,
+    fileStagingLimit: 1024 * 1024,
+    indirectUploadRoute: null,
+    promptRef: { current: formatInlineContextReference(imageContextReference(image)) },
+    composerImagesRef: { current: [image] },
+    composerFilesRef: { current: [] },
+    composerEditorRef: { current: { focus } as unknown as ComposerPromptEditorHandle },
+    isRevertingCheckpointRef: { current: false },
+    setThreadError: () => {},
+    countReservedAttachments: () => 0,
+    addComposerImage: (image) => [image.id],
+    addComposerImagesToDraft: () => [],
+    addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
+    removeComposerImageFromDraft: remove,
+    insertAttachmentReferences: () => false,
+  } satisfies IntakeInput;
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={input}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+  await vi.waitFor(() => expect(intake).toBeDefined());
+  await act(async () => intake.removeComposerImage(image.id));
+  expect(remove).toHaveBeenCalledWith(image.id);
+  expect(focus).toHaveBeenCalledOnce();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+});
+
 it("adds a pasted file whose held match was removed while a path fallback ran", async () => {
   const target = DraftId.make("intake-distinct-files-removed");
   const store = useComposerDraftStore.getState();
@@ -778,59 +834,4 @@ it("adds a pasted file whose held match was removed while a path fallback ran", 
 
   const files = store.getComposerDraft(target)?.files ?? [];
   expect(await Promise.all(files.map((file) => file.file?.text()))).toEqual(["gold"]);
-});
-
-it("J3 :retire une image citée dans le texte sans demander confirmation", async () => {
-  const target = DraftId.make("intake-remove-image");
-  const file = pastedImage();
-  const image: ComposerImageAttachment = {
-    type: "image",
-    id: "image-a",
-    name: file.name,
-    mimeType: file.type,
-    sizeBytes: file.size,
-    file,
-    previewUrl: "",
-  };
-  const remove = vi.fn();
-  const focus = vi.fn();
-  const input = {
-    activeThreadId: ThreadId.make("thread"),
-    activePendingProgress: null,
-    activePendingIsResponding: false,
-    pendingUserInputs: [],
-    supportsQuestionAttachments: false,
-    isLiteralPendingAnswer: false,
-    projectSelectionRequired: false,
-    questionAttachmentTarget: null,
-    attachmentTargetKey: target,
-    attachmentDraftTarget: target,
-    fileStagingLimit: 1024 * 1024,
-    indirectUploadRoute: null,
-    promptRef: { current: formatInlineContextReference(imageContextReference(image)) },
-    composerImagesRef: { current: [image] },
-    composerFilesRef: { current: [] },
-    composerEditorRef: { current: { focus } as unknown as ComposerPromptEditorHandle },
-    isRevertingCheckpointRef: { current: false },
-    setThreadError: () => {},
-    countReservedAttachments: () => 0,
-    addComposerImage: (image) => [image.id],
-    addComposerImagesToDraft: () => [],
-    addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
-    removeComposerImageFromDraft: remove,
-    insertAttachmentReferences: () => false,
-  } satisfies IntakeInput;
-  let intake!: Intake;
-  await using _screen = await render(
-    <Harness
-      input={input}
-      ready={(value) => {
-        intake = value;
-      }}
-    />,
-  );
-  await act(async () => intake.removeComposerImage(image.id));
-  expect(remove).toHaveBeenCalledWith(image.id);
-  expect(focus).toHaveBeenCalledOnce();
-  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });

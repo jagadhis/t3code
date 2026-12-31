@@ -425,7 +425,7 @@ it("a waiting send follows Auto balance to another machine, but not a project sw
     await userEvent.keyboard("{Enter}");
     if (wait === "base")
       await vi.waitFor(() => expect(listRefs).toHaveBeenCalledWith(expect.anything(), other));
-    await userEvent.click(page.getByRole("combobox", { name: "render" }));
+    await userEvent.click(page.getByRole("combobox", { name: "render" }).first());
     await userEvent.click(page.getByRole("option", { name: /docs\s*On / }));
     await vi.waitFor(() => expect(store.getDraftSession(switched)?.environmentId).toBe(other));
     loaded.resolve();
@@ -1728,7 +1728,7 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await userEvent.keyboard("{Escape}");
   await expect.element(toggleDetails).toHaveAttribute("aria-pressed", "false");
   await toggleDetails.click();
-  await expect.element(page.getByText("Local checkout", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Local checkout", { exact: true }).last()).toBeVisible();
   await expect.element(claudeContext).not.toBeInTheDocument();
 });
 

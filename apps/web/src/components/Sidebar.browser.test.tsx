@@ -988,7 +988,8 @@ describe("sidebar rename", () => {
     await userEvent.keyboard("er");
     await expect.element(title).toHaveValue("Newer");
     await userEvent.keyboard("{Escape}");
-    await vi.waitFor(() => expect(row(idle)).toBeNull());
+    // J3 opens Working by default, so the row moves there instead of leaving.
+    await vi.waitFor(() => expect(row(idle)?.dataset.sidebarParent).toBe("shelf:working"));
 
     await rename(other);
     await screen.rerender(show(running, { ...other, archivedAt: "2026-01-02T00:00:00.000Z" }));

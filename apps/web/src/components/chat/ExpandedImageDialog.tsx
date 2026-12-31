@@ -313,7 +313,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         }}
         // J3 : sans cadre autour de la croix quand on navigue aux flèches.
         initialFocus={() =>
-          closeButtonRef.current?.closest<HTMLElement>('[data-slot="dialog-popup"]') ?? true
+          closeButtonRef.current?.closest<HTMLElement>('[data-slot="media-dialog-popup"]') ?? true
         }
         finalFocus={() => returnFocus.target}
         onPointerDown={(event) => {
