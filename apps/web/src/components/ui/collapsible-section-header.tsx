@@ -14,12 +14,15 @@ export function CollapsibleSectionHeader({
   tone = "muted",
   variant = "default",
   accessory,
+  dense = false,
   ...buttonProps
 }: Omit<ComponentProps<"button">, "className" | "style" | "aria-expanded"> & {
   expanded?: boolean | undefined;
   tone?: keyof typeof tones;
   variant?: "default" | "panel";
   accessory?: ReactNode;
+  /** J3: a quiet sidebar heading, with room for the chevron even when it is empty. */
+  dense?: boolean;
 }) {
   const className = cn(
     "flex h-8 w-full items-center gap-2 rounded-md text-left text-xs font-medium",
@@ -28,6 +31,8 @@ export function CollapsibleSectionHeader({
       : "select-none",
     variant === "panel" ? "ps-2 pe-2.5" : "px-2",
     tones[tone].label,
+    dense && "h-6 gap-1.5",
+    dense && expanded !== undefined && "transition-colors hover:text-sidebar-foreground",
   );
   const content = (
     <>
@@ -41,8 +46,14 @@ export function CollapsibleSectionHeader({
       {expanded !== undefined ? (
         <ChevronDownIcon
           aria-hidden
-          className={cn("size-3 shrink-0 transition-transform", !expanded && "-rotate-90")}
+          className={cn(
+            "size-3 shrink-0 transition-transform",
+            dense && "mx-0.5",
+            !expanded && "-rotate-90",
+          )}
         />
+      ) : dense ? (
+        <span aria-hidden className="w-4 shrink-0" />
       ) : null}
     </>
   );

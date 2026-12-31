@@ -4,8 +4,8 @@ import {
   isProjectFaviconFallbackUrl,
 } from "@t3tools/shared/projectFavicon";
 import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
-import type { ProjectIconOverride } from "@t3tools/contracts/project";
-import { FolderCodeIcon, ListTreeIcon } from "lucide-react";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
+import { FolderCodeIcon, ListTreeIcon, SquarePenIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { createElement, lazy, Suspense, useState } from "react";
 import { useAtomValue } from "@effect/atom-react";
@@ -13,6 +13,7 @@ import { projectFaviconCache } from "../assets/projectFaviconCache";
 import { projectFaviconUrlAtom, refreshProjectFaviconUrl } from "../state/assets";
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectIconColorClassName } from "../projectIconColors";
+import { FolderFilledIcon } from "./Icons";
 import { ProjectMonogram } from "./ProjectMonogram";
 import { observeIntersection } from "~/lib/observeIntersection";
 import { cn } from "~/lib/utils";
@@ -51,6 +52,24 @@ interface ProjectFaviconProps {
   readonly defer?: boolean | undefined;
 }
 
+/** J3: a filled folder in the project's color, the default icon. */
+function DossierProjet({
+  color,
+  className,
+}: {
+  readonly color: ProjectIconColor;
+  readonly className?: string | undefined;
+}) {
+  return (
+    <FolderFilledIcon
+      aria-hidden
+      data-slot="project-monogram"
+      className={cn("size-4 shrink-0", projectIconColorClassName(color), className)}
+      style={{ fill: "color-mix(in oklab, currentColor 75%, var(--sidebar))" }}
+    />
+  );
+}
+
 function renderExplicitProjectIcon(
   icon: ProjectIconOverride | null | undefined,
   className?: string,
@@ -62,6 +81,13 @@ function renderExplicitProjectIcon(
     return (
       <ProjectFaviconFallback className={className} icon={FolderCodeIcon} emoji={icon.emoji} />
     );
+  }
+  // J3 : « Partir de zéro » prend le crayon, comme dans Claude. Le serveur enregistre l'icône d'origine.
+  if (icon?.kind === "lucide" && icon.name === "message-square-dashed") {
+    return <SquarePenIcon aria-hidden className={cn("size-3.5 shrink-0", className)} />;
+  }
+  if (icon?.kind === "lucide" && icon.name.startsWith("folder")) {
+    return <DossierProjet color={icon.color} className={className} />;
   }
   if (icon?.kind === "lucide") {
     const colorClassName = projectIconColorClassName(icon.color);
@@ -231,10 +257,7 @@ function ProjectFaviconFallback({
   readonly projectName?: string | undefined;
 }) {
   if (projectName && projectName.trim().length > 0) {
-    const identity = deriveProjectIdentity(projectName);
-    return (
-      <ProjectMonogram text={identity.monogram} color={identity.color} className={className} />
-    );
+    return <DossierProjet color={deriveProjectIdentity(projectName).color} className={className} />;
   }
 
   if (emoji) {

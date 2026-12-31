@@ -59,7 +59,7 @@ export function BackgroundWorkStatus({
   return (
     <span className="ms-auto flex shrink-0 items-baseline gap-2 text-xs text-muted-foreground">
       {running ? null : label}
-      {timing?.startedAt ? (
+      {timing?.startedAt && deriveSubagentElapsedMs(timing, 0) !== null ? (
         <span className="min-w-14 text-right">
           <AgentElapsed environmentId={environmentId} agent={timing} />
         </span>

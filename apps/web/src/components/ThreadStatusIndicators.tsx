@@ -554,6 +554,7 @@ export function ThreadPullRequestBadgeControl({
   onOpenList,
   onOpenPullRequest,
   side,
+  iconOnly,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   badge: ThreadPullRequestBadge | null;
@@ -566,6 +567,7 @@ export function ThreadPullRequestBadgeControl({
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
   side?: ThreadLinkBadgeSide | undefined;
+  iconOnly?: boolean | undefined;
 }) {
   const m = useMessages();
   const presentation = resolveThreadPullRequestBadgePresentation({ badge, number, url, status }, m);
@@ -584,6 +586,7 @@ export function ThreadPullRequestBadgeControl({
       onOpenList={onOpenList}
       onOpenPullRequest={onOpenPullRequest}
       side={side}
+      iconOnly={iconOnly}
     />
   );
 }
@@ -601,6 +604,7 @@ function PullRequestBadge({
   onOpenList,
   onOpenPullRequest,
   side,
+  iconOnly,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   presentation: NonNullable<ReturnType<typeof resolveThreadPullRequestBadgePresentation>>;
@@ -614,6 +618,7 @@ function PullRequestBadge({
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
   side: ThreadLinkBadgeSide | undefined;
+  iconOnly: boolean | undefined;
 }) {
   const onClick = opensList
     ? (event: MouseEvent<HTMLElement>) => {
@@ -647,6 +652,7 @@ function PullRequestBadge({
       toneClassName={presentation.toneClassName}
       text={presentation.text}
       side={side}
+      iconOnly={iconOnly}
     >
       {pullRequests.some((link) => link.source !== "stack-dismissed") ? (
         <ThreadPullRequestsMiniList
@@ -680,6 +686,7 @@ function ThreadLinkBadge({
   text,
   capText = true,
   side = "top",
+  iconOnly = false,
   children,
 }: {
   control: ReactElement;
@@ -689,6 +696,8 @@ function ThreadLinkBadge({
   /** Issue keys show in full; they are what tells neighbouring issues apart. */
   capText?: boolean | undefined;
   side?: ThreadLinkBadgeSide | undefined;
+  /** J3: the number stays in the popup, so every row keeps the same columns. */
+  iconOnly?: boolean | undefined;
   children: ReactNode;
 }) {
   return (
@@ -708,8 +717,8 @@ function ThreadLinkBadge({
       }
     >
       <span className={cn("contents font-normal text-xs tabular-nums", toneClassName)}>
-        <Icon aria-hidden className="size-3 shrink-0" />
-        <span className={cn("truncate", capText && "max-w-16")}>{text}</span>
+        <Icon aria-hidden className={cn("shrink-0", iconOnly ? "size-3.5" : "size-3")} />
+        {iconOnly ? null : <span className={cn("truncate", capText && "max-w-16")}>{text}</span>}
       </span>
     </SharedTooltipTrigger>
   );
@@ -766,6 +775,7 @@ export function ThreadLinkedIssueBadgeControl({
   onOpenList,
   onActivate,
   side,
+  iconOnly,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   environmentId: EnvironmentId;
@@ -777,6 +787,7 @@ export function ThreadLinkedIssueBadgeControl({
   /** Runs after a row click already opened the issue panel; the sidebar activates its thread then. */
   onActivate?: (() => void) | undefined;
   side?: ThreadLinkBadgeSide | undefined;
+  iconOnly?: boolean | undefined;
 }) {
   const gt = useGT();
   const firstIssue = issues[0];
@@ -818,6 +829,7 @@ export function ThreadLinkedIssueBadgeControl({
       text={issueCount === 1 ? firstIssue.displayKey.replace(/^#/, "") : `+${issueCount}`}
       capText={false}
       side={side}
+      iconOnly={iconOnly}
     >
       <ThreadDetailsIssueRows
         links={issues.slice(0, LINKED_ITEMS_PREVIEW_LIMIT)}

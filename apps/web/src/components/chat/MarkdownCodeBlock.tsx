@@ -1,6 +1,6 @@
 import { INLINE_CODE_POSITION_PATTERN } from "@t3tools/shared/markdownLinks";
 import { useGT } from "gt-react";
-import { PlayIcon, WrapTextIcon, CheckIcon, CopyIcon } from "lucide-react";
+import { PlayIcon, CheckIcon, CopyIcon } from "lucide-react";
 import { toHtml } from "hast-util-to-html";
 import React, { use, useEffect, useState, type ReactNode } from "react";
 
@@ -134,6 +134,9 @@ function MarkdownCodeBlockTitleContent({
   );
 }
 
+/** J3 : icônes aussi grandes et lisibles que dans Claude. */
+const ACTIONS = "[&_button]:size-7 [&_button]:text-foreground [&_svg]:size-4.5";
+
 export function MarkdownCodeBlock({
   code,
   language,
@@ -170,10 +173,7 @@ export function MarkdownCodeBlock({
         cause,
       ),
   });
-  const defaultWrapped = useClientSettings((settings) => settings.wordWrap);
-  const [wrapOverride, setWrapOverride] = useState<boolean | null>(null);
-  const wrapped = wrapOverride ?? defaultWrapped;
-  const wrapLabel = wrapped ? gt`Disable line wrap` : gt`Wrap lines`;
+  const wrapped = useClientSettings((settings) => settings.wordWrap);
   const copyLabel = copied ? gt`Copied` : gt`Copy code`;
   const command = code.trim();
   const canRun =
@@ -209,7 +209,9 @@ export function MarkdownCodeBlock({
   if (diagram) {
     return (
       <div className="my-[0.65rem] border border-transparent" data-language={language}>
-        <div className="flex items-center justify-end gap-0.5 pt-1.5 pr-1.5 select-none">
+        <div
+          className={cn("flex items-center justify-end gap-0.5 pt-1.5 pr-1.5 select-none", ACTIONS)}
+        >
           {viewToggle}
           {copyButton}
         </div>
@@ -232,27 +234,10 @@ export function MarkdownCodeBlock({
       }}
       actions={
         <span
-          className="flex items-center gap-0.5"
+          className={cn("flex items-center gap-0.5", ACTIONS)}
           role="toolbar"
           aria-label={gt`Code block actions`}
         >
-          {canWrap ? (
-            <SharedTooltipTrigger
-              label={wrapLabel}
-              render={
-                <Button
-                  type="button"
-                  variant={wrapped ? "secondary" : "ghost-muted"}
-                  size="icon-xs"
-                  aria-pressed={wrapped}
-                  onClick={() => setWrapOverride(!wrapped)}
-                  aria-label={wrapLabel}
-                />
-              }
-            >
-              <WrapTextIcon className="size-3" />
-            </SharedTooltipTrigger>
-          ) : null}
           {canRun ? (
             <SharedTooltipTrigger
               label={gt`Run in terminal`}

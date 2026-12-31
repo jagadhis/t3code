@@ -1,11 +1,16 @@
 import { useAtomValue } from "@effect/atom-react";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as Atom from "effect/reactivity/Atom";
 import { ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, Var } from "gt-react";
 import { Fragment, type ReactNode, type RefObject, useRef } from "react";
 
+import { primaryEnvironmentIdAtom } from "~/state/primaryEnvironment";
 import { environmentThreadShells } from "~/state/threads";
+import { titreMiseAJour } from "../j3/majTitre.logic";
+import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -97,6 +102,11 @@ const APP_LABELS = {
   "desktop-app": msg("Desktop app"),
 } as const;
 
+/** The update replaces the command-line tool, so name it rather than the brand. */
+function toolName(driver: ProviderDriverKind): string {
+  return driver === "claudeAgent" ? "Claude Code" : (PROVIDER_DISPLAY_NAMES[driver] ?? driver);
+}
+
 function UpdateEverythingDialogContent({
   version,
   serversOnly = false,
@@ -134,6 +144,19 @@ function UpdateEverythingDialogContent({
   const running = stopped + continuing;
   const restarting = new Set(restarts.map((machine) => machine.environmentId));
   const updating = rows.filter((row) => row.app !== null || row.providers.length > 0);
+  // Without an app update the column would be an empty "T3 Code" header.
+  const showsApp = updating.some((row) => row.app !== null || row.skipped !== null);
+  // Updating only this computer needs no machine name; a remote one or several do.
+  const primaryEnvironmentId = useAtomValue(primaryEnvironmentIdAtom);
+  const showsMachine =
+    updating.length > 1 ||
+    updating.some(
+      (row) => row.environmentId !== null && row.environmentId !== primaryEnvironmentId,
+    );
+  const updateNames = [
+    ...(updating.some((row) => row.app !== null) ? ["T3 Code"] : []),
+    ...new Set(updating.flatMap((row) => row.providers.map(({ driver }) => toolName(driver)))),
+  ];
   const skipped = rows.filter((row) => row.skipped !== null);
   const hasNothingToUpdate = title === undefined && updating.length === 0;
   const hasBody =
@@ -150,13 +173,7 @@ function UpdateEverythingDialogContent({
                 : skipped.length > 0
                   ? gt`Nothing to update`
                   : gt`Up to date`
-              : gt`${plural(
-                  { count: updating.length },
-                  {
-                    one: part`Update ${{ count: updating.length }} machine?`,
-                    other: part`Update ${{ count: updating.length }} machines?`,
-                  },
-                )}`)}
+              : titreMiseAJour(updateNames, m))}
         </AlertDialogTitle>
         {!hasNothingToUpdate ? (
           <AlertDialogDescription>
@@ -197,22 +214,38 @@ function UpdateEverythingDialogContent({
                 {note}
               </p>
             ))}
-            {/* Machine names truncate first. Provider lists wrap between names, never inside one. */}
+            {/* Providers and versions stack in the same order, so each version faces its provider. */}
             {updating.length > 0 ? (
               <div
                 role="table"
-                className="grid grid-cols-[minmax(4rem,max-content)_max-content_minmax(min-content,1fr)_max-content] gap-x-4 text-sm"
+                className="grid gap-x-6 text-sm"
+                style={{
+                  gridTemplateColumns: [
+                    showsMachine && "minmax(4rem,max-content)",
+                    showsApp && "max-content",
+                    "max-content",
+                    "minmax(min-content,1fr)",
+                    "max-content",
+                  ]
+                    .filter(Boolean)
+                    .join(" "),
+                }}
               >
                 <div
                   role="row"
                   className="col-span-full grid grid-cols-subgrid border-b pb-1.5 text-muted-foreground text-xs"
                 >
-                  <span role="columnheader">
-                    <T>Machine</T>
-                  </span>
-                  <span role="columnheader">T3 Code</span>
+                  {showsMachine ? (
+                    <span role="columnheader">
+                      <T>Machine</T>
+                    </span>
+                  ) : null}
+                  {showsApp ? <span role="columnheader">T3 Code</span> : null}
                   <span role="columnheader">
                     <T>Providers</T>
+                  </span>
+                  <span role="columnheader">
+                    <T>Version</T>
                   </span>
                   <span role="columnheader" />
                 </div>
@@ -222,29 +255,47 @@ function UpdateEverythingDialogContent({
                     role="row"
                     className="col-span-full grid grid-cols-subgrid border-b border-border/50 py-1.5 last:border-b-0"
                   >
-                    <span role="cell" className="max-w-32 min-w-0">
-                      <span className="sr-only">{row.label}</span>
-                      <MiddleTruncate value={row.label} aria-hidden />
-                    </span>
-                    <span role="cell">
-                      {row.app !== null ? m(APP_LABELS[row.app]) : null}
-                      {row.app === null && row.skipped !== null ? (
-                        <span className="text-muted-foreground">
-                          <T>Skipped</T>
+                    {showsMachine ? (
+                      <span role="cell" className="max-w-32 min-w-0">
+                        <span className="sr-only">{row.label}</span>
+                        <MiddleTruncate value={row.label} aria-hidden />
+                      </span>
+                    ) : null}
+                    {showsApp ? (
+                      <span role="cell">
+                        {row.app !== null ? m(APP_LABELS[row.app]) : null}
+                        {row.app === null && row.skipped !== null ? (
+                          <span className="text-muted-foreground">
+                            <T>Skipped</T>
+                          </span>
+                        ) : null}
+                        {row.app === "this-app" ? (
+                          <span className="block text-muted-foreground text-xs">
+                            <T>restarts last</T>
+                          </span>
+                        ) : null}
+                      </span>
+                    ) : null}
+                    <span role="cell" className="flex flex-col gap-1">
+                      {row.providers.map(({ driver }) => (
+                        <span
+                          key={driver}
+                          className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                        >
+                          <ProviderInstanceIcon
+                            driverKind={driver}
+                            displayName={toolName(driver)}
+                            size="compact"
+                          />
+                          {toolName(driver)}
                         </span>
-                      ) : null}
-                      {row.app === "this-app" ? (
-                        <span className="block text-muted-foreground text-xs">
-                          <T>restarts last</T>
-                        </span>
-                      ) : null}
+                      ))}
                     </span>
-                    <span role="cell">
-                      {row.providers.map((provider, index) => (
-                        <Fragment key={provider}>
-                          <span className="whitespace-nowrap">{provider}</span>
-                          {index < row.providers.length - 1 ? ", " : null}
-                        </Fragment>
+                    <span role="cell" className="flex flex-col gap-1 tabular-nums">
+                      {row.providers.map(({ driver, currentVersion, latestVersion }) => (
+                        <span key={driver} className="whitespace-nowrap">
+                          {[currentVersion, latestVersion].filter(Boolean).join(" → ") || "–"}
+                        </span>
                       ))}
                     </span>
                     <span role="cell" className="text-right">

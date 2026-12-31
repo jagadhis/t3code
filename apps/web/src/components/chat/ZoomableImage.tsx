@@ -61,6 +61,8 @@ export function ZoomableImage({
   name,
   mimeType,
   onError,
+  onFitted,
+  reservedHeight = 160,
   overlay,
   ref,
 }: {
@@ -68,6 +70,10 @@ export function ZoomableImage({
   name: string;
   mimeType?: string | undefined;
   onError: () => void;
+  /** Called once the loaded image has its final size; it stays hidden until then. */
+  onFitted?: ((viewport: HTMLElement) => void) | undefined;
+  /** Window height kept free above and below the image, for the controls around it. */
+  reservedHeight?: number;
   /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
   ref?: Ref<ZoomableImageHandle>;
@@ -101,14 +107,15 @@ export function ZoomableImage({
   const [dragging, setDragging] = useState(false);
   // In short windows, move the image down to make room for the toolbar without shrinking it as much.
   const toolbarSpace = overlay && viewerSize.width < 768 ? 128 : 0;
-  const availableHeight = viewerSize.height - 160 - toolbarSpace;
+  const availableHeight = viewerSize.height - reservedHeight - toolbarSpace;
   const toolbarOffset = Math.min(toolbarSpace, Math.max(0, 100 - availableHeight));
-  const fittedHeight = Math.min(viewerSize.height * 0.86, availableHeight + toolbarOffset);
+  // J3 : l'image laisse voir l'app autour d'elle.
+  const fittedHeight = Math.min(viewerSize.height * 0.72, availableHeight + toolbarOffset);
   const maxHeight = Math.max(1, fittedHeight);
   // A vector scales without loss, and an SVG without width and height reports a tiny default size.
   const fit = Math.min(
     mimeType === "image/svg+xml" ? Infinity : 1,
-    (viewerSize.width * 0.92 - (viewerSize.width >= 640 ? 96 : 0)) / (naturalSize.width || 1),
+    (viewerSize.width * (viewerSize.width >= 640 ? 0.76 : 0.92)) / (naturalSize.width || 1),
     maxHeight / (naturalSize.height || 1),
   );
   const width = naturalSize.width * fit * zoom;
@@ -202,6 +209,7 @@ export function ZoomableImage({
           width: width || undefined,
           height: height || undefined,
           maxHeight,
+          visibility: onFitted && !naturalSize.width ? "hidden" : undefined,
           cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
         }}
         onClick={(event) => {
@@ -283,10 +291,16 @@ export function ZoomableImage({
             naturalSize.width ? { width, height } : { maxWidth: "var(--media-width)", maxHeight }
           }
           onLoad={(event) => {
-            setNaturalSize({
+            const size = {
               width: event.currentTarget.naturalWidth,
               height: event.currentTarget.naturalHeight,
-            });
+            };
+            if (!onFitted) {
+              setNaturalSize(size);
+              return;
+            }
+            flushSync(() => setNaturalSize(size));
+            if (viewportRef.current) onFitted(viewportRef.current);
           }}
           onError={onError}
         />

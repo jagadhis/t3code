@@ -112,6 +112,8 @@ import { type AssistantCitationRequest } from "./AssistantCitationSource";
 import { useAssistantCitationTarget } from "./useAssistantCitationTarget";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { resolveCitationPhase, type CitedHistory } from "./citationProcedure";
+import { BarreConversation } from "../j3/BarreConversation";
+import { useMouvementFil } from "../j3/useMouvementFil";
 import {
   resolveTimelineIsAtEnd,
   resolveTimelineMinimapHasPersistentGutter,
@@ -157,7 +159,7 @@ import {
   LiveWorkEntryTimelineRow,
   WorkGroupToggleTimelineRow,
 } from "./TimelineWorkGroupRows";
-import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { ViewedImageThumbnails } from "./TimelineWorkEntryRow";
 import { UserMessageRow } from "./TimelineUserMessageRow";
 import {
   AssistantTimelineRow,
@@ -802,6 +804,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
     revealedMessageId,
   });
   const rows = useStableRows(rawRows, listIdentityKey);
+  const messagesEnvoyes = rows.filter(
+    (row) => row.kind === "message" && row.message.role === "user",
+  );
+  const seulEnvoi = messagesEnvoyes.length === 1 ? messagesEnvoyes[0] : undefined;
   // A long turn can page its user message out; that thread opens at the end like any other.
   const anchorLastUserMessage =
     openAtLastUserMessage &&
@@ -912,6 +918,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // The list can attach twice on a cold open; a restore holding the first viewport would
   // release follow where nothing listens.
   const [attachedViewport, setAttachedViewport] = useState<TimelineViewport | null>(null);
+  // J3 : les lignes arrivent, glissent et partent en douceur pendant un tour.
+  useMouvementFil({
+    defilant: attachedViewport?.scrollNode ?? null,
+    identite: listIdentityKey,
+    lignes: rows,
+    enCours: isWorking,
+    suspendu: findActive || restoringThreadPosition,
+    synchronise: !syncing,
+    premierEnvoiLe: seulEnvoi?.kind === "message" ? seulEnvoi.message.createdAt : null,
+  });
   const navigateTimeline = () => viewportRef.current?.navigate({ releasesFollow: true });
   const restoreReady = restoringThreadPosition && rows.length > 0;
   const reportLeftEnd = useStableCallback(() => onIsAtEndChange(false));
@@ -2008,6 +2024,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
             />
+            <BarreConversation
+              defilant={attachedViewport?.scrollNode ?? null}
+              onSaisie={navigateTimeline}
+            />
             {timelineScrollNode ? (
               <TimelineMinimap
                 ref={minimapRef}
@@ -2195,6 +2215,13 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
   const isExpandedToolGroupHeader =
     (row.kind === "work-toggle" || row.kind === "work-live" || row.kind === "thinking") &&
     row.expanded === true;
+  // The fold draws its own, above its full-width border.
+  const thumbnails =
+    row.viewedImages && row.kind !== "turn-fold" ? (
+      <div className="mt-0.75 shrink-0">
+        <ViewedImageThumbnails images={row.viewedImages} />
+      </div>
+    ) : null;
 
   return (
     <div
@@ -2215,14 +2242,14 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
                   row.kind === "html-render" ||
                   row.kind === "sent-message" ||
                   row.kind === "home-widget" ||
-                  row.kind === "mcp-app" ||
-                  row.kind === "viewed-images"
+                  row.kind === "mcp-app"
                 ? "pb-2"
                 : "pb-4",
         (row.kind === "message" && row.message.role === "assistant") ||
           row.kind === "assistant-meta"
           ? "group/assistant"
           : null,
+        thumbnails && "flex items-start gap-2 *:first:min-w-0 *:first:flex-1",
       )}
       data-timeline-row-id={row.id}
       data-timeline-row-kind={row.kind}
@@ -2267,11 +2294,11 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
       {row.kind === "html-render" ? <HtmlRenderTimelineRow row={row} /> : null}
       {row.kind === "sent-message" ? <SentMessageTimelineRow row={row} /> : null}
       {row.kind === "home-widget" ? <HomeWidgetTimelineRow /> : null}
-      {row.kind === "viewed-images" ? <ViewedImagesTimelineRow row={row} /> : null}
       {row.kind === "mcp-app" ? <McpAppTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
       {row.kind === "worktree-setup" ? <WorktreeSetupTimelineRow row={row} /> : null}
       {row.kind === "event" ? <V2EventTimelineRow row={row} /> : null}
+      {thumbnails}
     </div>
   );
 });
@@ -2449,11 +2476,10 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           agents={row.agents}
           label={error ? `${row.label} · ${error}` : row.label}
         />
-        <TimelineRowTimestamp
-          createdAt={row.createdAt}
-          timestampFormat={ctx.timestampFormat}
-          className="ms-auto"
-        />
+        <div className="-me-0.5 ms-auto flex shrink-0 items-center gap-1">
+          <TimelineRowTimestamp createdAt={row.createdAt} timestampFormat={ctx.timestampFormat} />
+          {row.viewedImages ? <ViewedImageThumbnails images={row.viewedImages} /> : null}
+        </div>
       </div>
       {loading ? <WorkHistorySkeleton /> : null}
     </div>

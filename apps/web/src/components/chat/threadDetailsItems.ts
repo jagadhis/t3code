@@ -107,8 +107,9 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
-  { id: "usage", group: null, label: msg("Usage limits") },
+  // J3 : le contexte ouvre la section « Utilisation ».
   { id: "context", group: null, label: msg("Context window") },
+  { id: "usage", group: null, label: msg("Usage limits") },
   {
     id: "machineLoad",
     group: null,

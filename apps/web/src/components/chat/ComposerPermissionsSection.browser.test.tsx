@@ -68,6 +68,35 @@ it("reaches Permissions with arrow keys, previews, and picks with Enter", async 
   await expect.element(trigger).toHaveFocus();
 });
 
+it("keeps the same height while previewing modes with texts of any length", async () => {
+  const uneven = options.map((option, index) => ({
+    ...option,
+    label: index === 1 ? "Accepter les modifications automatiquement" : option.label,
+    description: "Une description plus longue que la place réservée. ".repeat(index + 1),
+  }));
+  await using screen = await render(
+    <Menu defaultOpen>
+      <MenuTrigger>More</MenuTrigger>
+      <MenuPopup>
+        <ComposerPermissionsSection
+          runtimeMode="full-access"
+          runtimeModeOptions={uneven}
+          onRuntimeModeChange={() => {}}
+        />
+      </MenuPopup>
+    </Menu>,
+    { router: false }, // no routes involved
+  );
+  await expect.element(screen.getByRole("button", { name: "More" })).toBeInTheDocument();
+  const heights = new Set<number>();
+  for (const option of uneven) {
+    await userEvent.hover(page.getByRole("menuitemradio", { name: option.label, exact: true }));
+    const section = document.querySelector<HTMLElement>("[data-composer-permissions]")!;
+    heights.add(section.offsetHeight);
+  }
+  expect(heights.size).toBe(1);
+});
+
 function ContextPermissions() {
   const [mode, setMode] = useState<RuntimeMode>("full-access");
   return (

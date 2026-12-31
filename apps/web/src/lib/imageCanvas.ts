@@ -274,21 +274,25 @@ export async function renderThumbnailFromBitmap(
   colorSpace: PredefinedColorSpace,
   encode: EncodeCanvas,
 ): Promise<Blob | null> {
-  const side = Math.min(bitmap.width, bitmap.height);
-  if (side <= 0) return null;
-  const dimension = Math.min(256, side);
-  const surface = createCanvas(dimension, dimension, colorSpace);
+  // J3 : au format des vignettes de la saisie (112 x 64), sinon elles rognent un carré déjà rogné.
+  const width = Math.min(bitmap.width, (bitmap.height * 7) / 4);
+  const height = Math.min(bitmap.height, (bitmap.width * 4) / 7);
+  if (width <= 0 || height <= 0) return null;
+  const scale = Math.min(1, 256 / width);
+  const targetWidth = Math.max(1, Math.round(width * scale));
+  const targetHeight = Math.max(1, Math.round(height * scale));
+  const surface = createCanvas(targetWidth, targetHeight, colorSpace);
   if (!surface) return null;
   surface.context.drawImage(
     bitmap,
-    (bitmap.width - side) / 2,
-    (bitmap.height - side) / 2,
-    side,
-    side,
+    (bitmap.width - width) / 2,
+    (bitmap.height - height) / 2,
+    width,
+    height,
     0,
     0,
-    dimension,
-    dimension,
+    targetWidth,
+    targetHeight,
   );
   return encode(surface.canvas, colorSpace, 1, "image/png");
 }

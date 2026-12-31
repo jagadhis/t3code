@@ -198,6 +198,13 @@ describe("composer menu arrows", () => {
     },
   );
 
+  it("neither picks nor sends when Enter finds a bare slash with nothing highlighted", () => {
+    const { onKey, onSelectComposerItem, submitComposer } = setupOpenMenu();
+    expect(onKey("Enter", keyEvent("Enter", false))).toBe(true);
+    expect(onSelectComposerItem).not.toHaveBeenCalled();
+    expect(submitComposer).not.toHaveBeenCalled();
+  });
+
   it("moves the highlight on a plain arrow", () => {
     const { onKey, nudgeComposerMenuHighlight } = setupOpenMenu();
     expect(onKey("ArrowDown", keyEvent("ArrowDown", false))).toBe(true);
@@ -221,6 +228,15 @@ describe("composer menu arrows", () => {
       const { onKey, onSelectComposerItem, submitComposer } = setupOpenMenu({
         sendShortcut: "mod-enter",
         routeKind: "server",
+        activeComposerMenuItemRef: {
+          current: {
+            id: "model",
+            type: "slash-command",
+            command: "model",
+            label: "/model",
+            description: "",
+          },
+        },
       });
       expect(onKey("Enter", { ...keyEvent("Enter", false), [modifier]: true })).toBe(true);
       expect(onSelectComposerItem).not.toHaveBeenCalled();

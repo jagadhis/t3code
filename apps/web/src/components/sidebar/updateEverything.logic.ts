@@ -9,9 +9,8 @@ import { refusedUpdateReason, type ServerUpdateState } from "@t3tools/client-run
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
 import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
-import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-import type { ServerConfig } from "@t3tools/contracts/server";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
 import { cliReleaseChannelOf, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 import { formatConjunctionList } from "@t3tools/client-runtime/list-format";
@@ -825,7 +824,9 @@ export interface UpdateEverythingPlan {
   readonly providerMachines: ReadonlyArray<{
     readonly environmentId: EnvironmentId;
     readonly label: string;
-    readonly candidates: ReadonlyArray<{ readonly driver: ProviderDriverKind }>;
+    readonly candidates: ReadonlyArray<
+      Pick<ServerProvider, "driver"> & Partial<Pick<ServerProvider, "versionAdvisory">>
+    >;
   }>;
   readonly skipped: ReadonlyArray<SkippedMachine>;
 }
@@ -835,7 +836,11 @@ export interface UpdateEverythingRow {
   readonly label: string;
   readonly app: "this-app" | "server" | "desktop-app" | null;
   readonly skipped: string | null;
-  readonly providers: ReadonlyArray<string>;
+  readonly providers: ReadonlyArray<{
+    readonly driver: ProviderDriverKind;
+    readonly currentVersion?: string | null | undefined;
+    readonly latestVersion?: string | null | undefined;
+  }>;
 }
 
 /** "Update this app, 2 servers, and 3 providers" as one sentence per combination; null when nothing. */
@@ -1063,9 +1068,13 @@ export function describeUpdateEverything(
   }
   const drivers = new Set<ProviderDriverKind>();
   for (const machine of plan.providerMachines) {
-    const providers = machine.candidates.map(({ driver }) => {
+    const providers = machine.candidates.map(({ driver, versionAdvisory }) => {
       drivers.add(driver);
-      return PROVIDER_DISPLAY_NAMES[driver] ?? driver;
+      return {
+        driver,
+        currentVersion: versionAdvisory?.currentVersion,
+        latestVersion: versionAdvisory?.latestVersion,
+      };
     });
     update(machine.environmentId, machine.label, { providers });
   }

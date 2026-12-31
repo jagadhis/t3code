@@ -70,6 +70,8 @@ import {
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { ActiviteLisible } from "../j3/ActiviteLisible";
 
 export const WorkGroupSection = memo(function WorkGroupSection({
   anchorKey,
@@ -519,12 +521,12 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
-  const label =
+  const statut =
     (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
     row.label ??
-    liveAnswerPreview ??
-    gt`Thinking`;
-  const activity = (
+    liveAnswerPreview;
+  const label = statut ?? gt`Thinking`;
+  const activite = (
     <LiveActivityRow
       label={label}
       dir={textDirection(label)}
@@ -543,6 +545,17 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
     />
   );
   const { groupId } = row;
+  const activity = (
+    <ActiviteLisible
+      fil={ctx.threadRef ? scopedThreadKey(ctx.threadRef) : ""}
+      portee={groupId ?? "aucun"}
+      cle={statut ?? "reasoning"}
+      reflexion
+      tourCommenceLe={row.createdAt}
+    >
+      {activite}
+    </ActiviteLisible>
+  );
   if (groupId === undefined) return activity;
   return (
     <button
@@ -737,63 +750,78 @@ export function LiveWorkEntryTimelineRow({
       onClick={() => ctx.onToggleWorkGroup(row.groupId, row.id)}
     >
       {thoughtLine ? (
-        <WorkLogRow
-          icon={
-            <span className="flex size-4 items-center justify-center text-icon-muted">
-              <ToolActivityIconView
-                icon={undefined}
-                fallbackName="brain"
-                className="block size-4 shrink-0 stroke-2"
-                muted
-              />
-            </span>
-          }
+        <div
+          key={row.thought?.id}
+          data-mouvement="pensee"
+          data-mouvement-contenu={row.thought?.id}
+          className="w-full min-w-0"
+        >
+          <WorkLogRow
+            icon={
+              <span className="flex size-4 items-center justify-center text-icon-muted">
+                <ToolActivityIconView
+                  icon={undefined}
+                  fallbackName="brain"
+                  className="block size-4 shrink-0 stroke-2"
+                  muted
+                />
+              </span>
+            }
+            label={
+              <span className="line-clamp-4 w-fit text-start" dir={textDirection(thoughtLine)}>
+                <ChatMarkdown
+                  inline
+                  text={escapeAsterisksOutsideMath(thoughtLine)}
+                  cwd={ctx.markdownCwd}
+                  parseRawHtml={false}
+                  extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
+                />
+              </span>
+            }
+            wrapLabel
+          />
+        </div>
+      ) : null}
+      {/* J3 : un outil qui dure moins d'une seconde reste lisible. */}
+      <ActiviteLisible
+        fil={ctx.threadRef ? scopedThreadKey(ctx.threadRef) : ""}
+        portee={row.groupId}
+        cle={row.entry.itemType === "reasoning" ? "reasoning" : row.entry.id}
+        reflexion={row.entry.itemType === "reasoning"}
+      >
+        <LiveActivityRow
           label={
-            <span className="line-clamp-4 w-fit text-start" dir={textDirection(thoughtLine)}>
+            thoughtIsStatus ? (
+              row.active ? (
+                gt`Thinking`
+              ) : (
+                gt`Thought`
+              )
+            ) : thoughtPreview !== null ? (
               <ChatMarkdown
                 inline
-                text={escapeAsterisksOutsideMath(thoughtLine)}
+                text={thoughtPreview}
                 cwd={ctx.markdownCwd}
                 parseRawHtml={false}
-                extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
+                extensions={
+                  row.active
+                    ? thoughtPreviewMarkdown(gt`Thinking`)
+                    : thoughtPreviewMarkdown(gt`Thought`)
+                }
               />
-            </span>
-          }
-          wrapLabel
-        />
-      ) : null}
-      <LiveActivityRow
-        label={
-          thoughtIsStatus ? (
-            row.active ? (
-              gt`Thinking`
+            ) : threadLabel ? (
+              <ThreadReadLabel label={threadLabel} linked={false} />
             ) : (
-              gt`Thought`
+              label
             )
-          ) : thoughtPreview !== null ? (
-            <ChatMarkdown
-              inline
-              text={thoughtPreview}
-              cwd={ctx.markdownCwd}
-              parseRawHtml={false}
-              extensions={
-                row.active
-                  ? thoughtPreviewMarkdown(gt`Thinking`)
-                  : thoughtPreviewMarkdown(gt`Thought`)
-              }
-            />
-          ) : threadLabel ? (
-            <ThreadReadLabel label={threadLabel} linked={false} />
-          ) : (
-            label
-          )
-        }
-        dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
-        iconName={workEntryIconName(row.entry)}
-        toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
-        failed={failed}
-        active={row.active}
-      />
+          }
+          dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
+          iconName={workEntryIconName(row.entry)}
+          toolIcon={row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon}
+          failed={failed}
+          active={row.active}
+        />
+      </ActiviteLisible>
     </button>
   );
 }

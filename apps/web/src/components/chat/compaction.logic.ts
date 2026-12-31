@@ -37,6 +37,20 @@ export function hasAvailableCompactionProvider(input: {
   );
 }
 
+// Claude compacte 33 000 jetons avant la fin de sa fenêtre : 400 000 donne un seuil de 367 000.
+const COMPACTION_RESERVE_TOKENS = 33_000;
+
+/** The size the conversation can really reach: the compaction window when it is below the model's. */
+export function effectiveContextWindow(
+  maxTokens: number | null,
+  autoCompactThreshold: number | null,
+): number | null {
+  if (maxTokens === null || autoCompactThreshold === null || autoCompactThreshold <= 0) {
+    return maxTokens;
+  }
+  return Math.min(maxTokens, autoCompactThreshold + COMPACTION_RESERVE_TOKENS);
+}
+
 export function formatContextWindowCompactionMessage(
   autoCompactThreshold?: number | null,
   resolve: MessageResolver = mSource,

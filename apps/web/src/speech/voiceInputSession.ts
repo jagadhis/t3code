@@ -456,6 +456,7 @@ export class VoiceInputSession {
   private publish(snapshot: VoiceInputSessionSnapshot): void {
     this.snapshot = snapshot;
     for (const listener of this.listeners) listener();
+    for (const listener of dictationListeners) listener();
   }
 
   private publishActivity(activity: VoiceInputSessionActivity): void {
@@ -634,6 +635,23 @@ export function useVoiceOwnerPresented(ownerKey: string | null): boolean {
     subscribePresentation,
     () => ownerKey !== null && presentedOwners.has(ownerKey),
   );
+}
+
+const dictationListeners = new Set<() => void>();
+
+function subscribeDictation(listener: () => void): () => void {
+  dictationListeners.add(listener);
+  return () => dictationListeners.delete(listener);
+}
+
+/** J3: whether this draft is the one the microphone is writing into, on screen or not. */
+export function useVoiceOwnerDictating(ownerKey: string): boolean {
+  return useSyncExternalStore(subscribeDictation, () => {
+    for (const session of sessions.keys()) {
+      if (session.ownerKey === ownerKey && voiceInputBlocksSubmission(session.state)) return true;
+    }
+    return false;
+  });
 }
 
 export function backgroundVoiceInput() {

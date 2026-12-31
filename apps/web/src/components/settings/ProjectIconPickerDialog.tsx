@@ -60,6 +60,33 @@ export function initialProjectIconDraft(
   };
 }
 
+// Assez éloignées pour se distinguer en 16 px.
+const COULEURS_DOSSIER: ReadonlySet<ProjectIconColor> = new Set([
+  "gray",
+  "red",
+  "orange",
+  "yellow",
+  "green",
+  "teal",
+  "sky",
+  "indigo",
+  "purple",
+  "pink",
+]);
+
+/** J3: a project only offers the filled folder, an emoji or a letter. */
+function brouillonProjet(current: ProjectIconOverride | null, name: string): ProjectIconDraft {
+  const draft = initialProjectIconDraft(current, name);
+  return {
+    ...draft,
+    iconName: "folder",
+    letters:
+      current?.kind === "monogram"
+        ? current.text
+        : String.fromCodePoint(draft.letters.codePointAt(0)!),
+  };
+}
+
 /** Null when the monogram letters or the emoji are not valid yet. */
 export function projectIconFromDraft(draft: ProjectIconDraft): ProjectIconOverride | null {
   if (draft.mode === "lucide") return { kind: "lucide", name: draft.iconName, color: draft.color };
@@ -310,12 +337,15 @@ export function ProjectIconPicker({
   onDraftChange,
   preview,
   onEnter,
+  dossier = false,
 }: {
   readonly draft: ProjectIconDraft;
   readonly savedIcon: string | null;
   readonly onDraftChange: (draft: ProjectIconDraft) => void;
   readonly preview: ReactNode;
   readonly onEnter?: () => void;
+  /** J3: offers a folder instead of the Lucide icons. */
+  readonly dossier?: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -354,15 +384,11 @@ export function ProjectIconPicker({
           }
         }}
       >
-        <Toggle value="lucide">
-          <T>Icons</T>
-        </Toggle>
+        <Toggle value="lucide">{dossier ? <T>Folder</T> : <T>Icons</T>}</Toggle>
         <Toggle value="emoji">
           <T>Emoji</T>
         </Toggle>
-        <Toggle value="monogram">
-          <T>Monogram</T>
-        </Toggle>
+        <Toggle value="monogram">{dossier ? <T>Letter</T> : <T>Monogram</T>}</Toggle>
       </ToggleGroup>
 
       {draft.mode !== "emoji" ? (
@@ -371,7 +397,9 @@ export function ProjectIconPicker({
             <T>Color</T>
           </PickerSectionLabel>
           <div className="flex flex-wrap" role="group" aria-label={gt`Icon color`}>
-            {PROJECT_ICON_COLORS.map((option) => (
+            {PROJECT_ICON_COLORS.filter(
+              ({ value }) => !dossier || COULEURS_DOSSIER.has(value) || value === draft.color,
+            ).map((option) => (
               <button
                 key={option.value}
                 type="button"
@@ -394,7 +422,7 @@ export function ProjectIconPicker({
         </div>
       ) : null}
 
-      {draft.mode === "lucide" ? (
+      {draft.mode === "lucide" && dossier ? null : draft.mode === "lucide" ? (
         <LucideIconPane draft={draft} savedIcon={savedIcon} onDraftChange={onDraftChange} />
       ) : draft.mode === "emoji" ? (
         <EmojiPane
@@ -477,7 +505,7 @@ function ProjectIconPickerBody({
   readonly onSelect: (icon: ProjectIconOverride) => void;
 }) {
   const gt = useGT();
-  const [draft, setDraft] = useState(() => initialProjectIconDraft(current, projectName));
+  const [draft, setDraft] = useState(() => brouillonProjet(current, projectName));
   const icon = projectIconFromDraft(draft);
   const shown = icon ?? {
     kind: "monogram",
@@ -497,13 +525,14 @@ function ProjectIconPickerBody({
           <T>Choose project icon</T>
         </DialogTitle>
         <DialogDescription>
-          <T>Choose an icon, emoji, or monogram.</T>
+          <T>A colored folder, an emoji, or a letter.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         <ProjectIconPicker
           draft={draft}
-          savedIcon={current?.kind === "lucide" ? current.name : null}
+          dossier
+          savedIcon={null}
           onDraftChange={setDraft}
           onEnter={save}
           preview={
@@ -520,10 +549,10 @@ function ProjectIconPickerBody({
                 </div>
                 <div className="truncate text-xs text-muted-foreground">
                   {shown.kind === "lucide"
-                    ? iconLabel(shown.name)
+                    ? gt`Folder`
                     : shown.kind === "emoji"
                       ? gt`Emoji`
-                      : gt`Monogram`}
+                      : gt({ context: "of the alphabet" })`Letter`}
                 </div>
               </div>
             </div>

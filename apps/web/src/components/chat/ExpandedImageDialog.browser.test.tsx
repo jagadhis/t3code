@@ -65,6 +65,51 @@ describe("ExpandedImageDialog", () => {
     }
   });
 
+  it("slides between images, stops at both ends, and returns to the shown image's thumbnail", async () => {
+    const picture = (color: string) =>
+      `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="250"><rect width="400" height="250" fill="${color}"/></svg>`)}`;
+    const images = ["red", "green"].map((color) => ({ src: picture(color), name: `${color}.svg` }));
+    const thumbnails = document.createElement("div");
+    for (const { src } of images) {
+      const thumbnail = document.createElement("img");
+      thumbnail.src = src;
+      thumbnail.width = 80;
+      thumbnails.append(thumbnail);
+    }
+    document.body.append(thumbnails);
+    const onClose = vi.fn();
+    try {
+      await using _screen = await render(
+        <ExpandedImageDialog
+          preview={{ images, index: 0 }}
+          thumbnail={thumbnails.querySelector("img")}
+          onClose={onClose}
+        />,
+        { router: false },
+      );
+      const previous = page.getByRole("button", { name: "Previous media" });
+      const next = page.getByRole("button", { name: "Next media" });
+      await expect.element(previous).toHaveAttribute("aria-disabled", "true");
+      await expect.element(page.getByRole("img", { name: "red.svg" })).toBeVisible();
+      // The dialog takes focus a moment after it shows; until then the page gets the key.
+      const popup = document.querySelector('[data-slot="dialog-popup"]');
+      await vi.waitFor(() => expect(popup?.contains(document.activeElement)).toBe(true));
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.element(page.getByRole("img", { name: "green.svg" })).toBeVisible();
+      await expect.element(next).toHaveAttribute("aria-disabled", "true");
+      await userEvent.keyboard("{ArrowRight}");
+      await expect.element(page.getByRole("img", { name: "green.svg" })).toBeVisible();
+      // The image left behind is removed once it has slid away.
+      await vi.waitFor(() =>
+        expect(document.querySelectorAll('[data-slot="dialog-popup"] img')).toHaveLength(1),
+      );
+      await userEvent.keyboard("{Escape}");
+      await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    } finally {
+      thumbnails.remove();
+    }
+  });
+
   it("disables Draw on image when the image fails to load", async () => {
     const file = new File(["not an image"], "shot.png", { type: "image/png" });
     const edit = { file, name: "shot.png", mimeType: "image/png", save: vi.fn() };

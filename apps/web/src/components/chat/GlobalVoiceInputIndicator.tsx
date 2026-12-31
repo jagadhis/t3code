@@ -1,4 +1,5 @@
 import { useGT, useMessages } from "gt-react";
+import { MicIcon } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 
@@ -64,29 +65,26 @@ export function GlobalVoiceInputIndicator({ hidden = false }: { hidden?: boolean
             </span>
           </Button>
         ) : (
-          // The level is the whole face of the pill, drawn as the composer's but shorter, so it
-          // clears the header; the thread it records into is its tooltip.
-          <SharedTooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="sm-pill"
-                variant="ghost"
-                disabled={!target.open}
-                onClick={() => target.open?.()}
-                className="shrink-0"
-              />
-            }
-            label={threadLabel}
+          // J3: names the thread it records into, since that thread is not the one on screen.
+          <Button
+            type="button"
+            size="sm-pill"
+            variant="ghost"
+            disabled={!target.open}
+            onClick={() => target.open?.()}
+            className="min-w-0 shrink"
           >
-            <span className="sr-only">{threadLabel}</span>
+            <MicIcon aria-hidden className="size-3.5 shrink-0 text-destructive" />
+            <span className="max-w-56 min-w-0 truncate" dir={textDirection(threadLabel)}>
+              {threadLabel}
+            </span>
             <VoiceLevelLine
               subscribe={session.subscribeLevel}
               history={session.getLevelHistory()}
               fadeEdges="symmetric"
-              className={cn(VOICE_LEVEL_PILL_METER, "w-28 text-foreground")}
+              className={cn(VOICE_LEVEL_PILL_METER, "w-16 text-foreground")}
             />
-          </SharedTooltipTrigger>
+          </Button>
         )}
         {heardNothing ? (
           <span role="status" className="px-3 text-sm text-muted-foreground">

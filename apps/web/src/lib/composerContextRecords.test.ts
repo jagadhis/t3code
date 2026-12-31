@@ -17,6 +17,7 @@ import {
   reviewCommentContextRecord,
   terminalContextRecord,
   uploadedAttachmentContextRecord,
+  onlyHasImages,
 } from "./composerContextRecords";
 import { mSource } from "gt-react";
 
@@ -414,4 +415,12 @@ describe("selectedMessageContextFragment", () => {
     expect(fragment).toContain(review.contextId);
     expect(fragment).not.toContain(terminal.contextId);
   });
+});
+
+it("keeps the placeholder for pasted images only", () => {
+  const records = (...kinds: string[]) =>
+    new Map(kinds.map((kind, index) => [`${index}`, { kind }]));
+  expect(onlyHasImages(records())).toBe(true);
+  expect(onlyHasImages(records("image", "image"))).toBe(true);
+  expect(onlyHasImages(records("image", "terminal"))).toBe(false);
 });

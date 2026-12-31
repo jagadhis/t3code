@@ -6,6 +6,7 @@ import { T, useGT, useMessages } from "gt-react";
 import { type ComponentProps, memo, use, useId, useRef, useState } from "react";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { cn } from "~/lib/utils";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerControl, ComposerControlIcon } from "./ComposerControl";
@@ -122,7 +123,7 @@ export function ComposerPermissionsSection(props: {
   // Mounted only while a picker is open, so this asks the server again each time one opens.
   useProviderRuntimeModeLimits(use(RuntimeModeLimitsTargetContext), "picker");
   return (
-    <div data-composer-permissions className="grid w-72 gap-1.5 px-2 py-1.5">
+    <div data-composer-permissions className="grid w-80 gap-1.5 px-2 py-1.5">
       <div className="font-medium text-muted-foreground text-xs">
         <T>Permissions</T>
       </div>
@@ -178,18 +179,31 @@ export function ComposerPermissionsSection(props: {
         </span>
       ))}
       <div className="grid gap-0.5" aria-hidden="true">
+        {/* Names and descriptions share one cell each, so the tallest one sets the height in any language. */}
         <span
-          className={
-            shownMode === props.runtimeMode
-              ? "text-foreground text-sm"
-              : "text-muted-foreground text-sm"
-          }
+          className={cn(
+            "grid text-sm",
+            shownMode === props.runtimeMode ? "text-foreground" : "text-muted-foreground",
+          )}
         >
-          {shown.label}
+          {props.runtimeModeOptions.map((option) => (
+            <span
+              key={option.mode}
+              className={cn("col-start-1 row-start-1", option.mode !== shown.mode && "invisible")}
+            >
+              {option.label}
+            </span>
+          ))}
         </span>
-        {/* Two lines reserved so the menu does not shift while you preview modes. */}
-        <span className="min-h-8 text-muted-foreground text-xs leading-4">
-          {shown.disabledReason ?? shown.description}
+        <span className="grid text-muted-foreground text-xs leading-4">
+          {props.runtimeModeOptions.map((option) => (
+            <span
+              key={option.mode}
+              className={cn("col-start-1 row-start-1", option.mode !== shown.mode && "invisible")}
+            >
+              {option.disabledReason ?? option.description}
+            </span>
+          ))}
         </span>
       </div>
     </div>

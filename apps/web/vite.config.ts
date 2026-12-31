@@ -436,6 +436,15 @@ export default defineConfig(({ command, mode }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      {
+        name: "t3-interface-icons",
+        enforce: "pre",
+        resolveId(id, importer) {
+          if (id !== "lucide-react" || !importer?.startsWith(`${import.meta.dirname}/src/`)) return;
+          if (/\/(interfaceIcons|lucideIconByName)\.ts$/.test(importer)) return;
+          return `${import.meta.dirname}/src/lib/interfaceIcons.ts`;
+        },
+      },
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       desktopFrontendPlugin(),

@@ -69,6 +69,7 @@ import { InlineButton } from "../ui/button";
 import { Badge } from "../ui/badge";
 import {
   isProviderInstancePickerReady,
+  claudeFirst,
   isProviderInstancePickerVisible,
   resolveProviderInstanceInitials,
   shouldShowInstanceBadge,
@@ -698,7 +699,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return disabled;
   })();
   const sidebarInstanceEntries = (() => {
-    const enabledEntries = instanceEntries.filter(isProviderInstancePickerVisible);
+    const enabledEntries = claudeFirst(instanceEntries.filter(isProviderInstancePickerVisible));
     if (!isLocked) {
       return enabledEntries;
     }
@@ -714,7 +715,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
     return [...available, ...disabled];
   })();
   const showSidebar = !isSearching && sidebarInstanceEntries.length > 0;
-  const instanceOrder = instanceEntries.map((entry) => entry.instanceId);
+  const instanceOrder = claudeFirst(instanceEntries).map((entry) => entry.instanceId);
 
   const filteredModels = (() => {
     let result = flatModels;

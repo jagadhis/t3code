@@ -10,6 +10,24 @@ type ComposerCommandMenuPosition = {
   width: number;
 };
 
+const FLOATING_GAP_PX = 8;
+const FLOATING_WIDTH_PX = 350;
+/** Aligne le texte des lignes du menu, pas le bord de la carte, sur le « / ». */
+const FLOATING_TEXT_INSET_PX = 16;
+
+function slashRect(view: Window, composer: HTMLElement, queryLength: number): DOMRect | null {
+  const selection = view.getSelection();
+  const node = selection?.focusNode;
+  if (!selection || !(node instanceof Text) || !composer.contains(node)) return null;
+  const start = selection.focusOffset - queryLength - 1;
+  if (start < 0 || node.data[start] !== "/") return null;
+  const range = node.ownerDocument.createRange();
+  range.setStart(node, start);
+  range.setEnd(node, start + 1);
+  const rect = range.getBoundingClientRect();
+  return rect.height > 0 ? rect : null;
+}
+
 function composerCommandMenuPositionsEqual(
   a: ComposerCommandMenuPosition,
   b: ComposerCommandMenuPosition,
@@ -33,8 +51,12 @@ export function ComposerCommandMenuLayer(props: {
   children: ReactNode;
   /** Keeps the 96px floor past the window top: the stash then loses its header, not its entries. */
   canOverflowTop?: boolean;
+  /** J3 : une petite carte posée sur le « / », au lieu du tiroir large comme la saisie. */
+  floating?: boolean;
+  /** Ce qui est tapé après le « / » : il situe le « / » avant le curseur. */
+  query?: string;
 }) {
-  const { anchor, canOverflowTop = false } = props;
+  const { anchor, canOverflowTop = false, floating = false, query = "" } = props;
   const [position, setPosition] = useState<ComposerCommandMenuPosition | null>(null);
   const portalContainer = usePortalContainer();
 
@@ -61,17 +83,24 @@ export function ComposerCommandMenuLayer(props: {
         setPosition(null);
         return;
       }
-      const composerOverlap = rootFontSizePx + 1;
-      const spaceAbove = rect.top + composerOverlap;
+      const slash = floating ? slashRect(view, form ?? anchor, query.length) : null;
+      const floatingWidth = Math.min(width, FLOATING_WIDTH_PX);
+      const composerOverlap = floating ? -FLOATING_GAP_PX : rootFontSizePx + 1;
+      const spaceAbove = (slash?.top ?? rect.top) + composerOverlap;
       const bottom = view.innerHeight - spaceAbove;
       const floorHeight = Math.max(96, spaceAbove - 24);
       const maxHeight = canOverflowTop ? floorHeight : Math.min(floorHeight, view.innerHeight);
       const next = {
         // With too little room above, the menu slides down over the composer instead of past the window top.
         bottom: canOverflowTop ? bottom : Math.min(bottom, view.innerHeight - maxHeight),
-        left: rect.left + drawerInset,
+        left: slash
+          ? Math.max(
+              rect.left,
+              Math.min(slash.left - FLOATING_TEXT_INSET_PX, rect.right - floatingWidth),
+            )
+          : rect.left + drawerInset,
         maxHeight,
-        width,
+        width: floating ? floatingWidth : width,
       };
       setPosition((current) =>
         current && composerCommandMenuPositionsEqual(current, next) ? current : next,
@@ -93,7 +122,7 @@ export function ComposerCommandMenuLayer(props: {
       view.removeEventListener("resize", updatePosition);
       view.removeEventListener("scroll", updatePosition, true);
     };
-  }, [anchor, canOverflowTop]);
+  }, [anchor, canOverflowTop, floating, query]);
 
   if (!anchor || !position) return null;
 

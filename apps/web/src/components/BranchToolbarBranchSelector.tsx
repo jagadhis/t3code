@@ -548,6 +548,7 @@ export function BranchToolbarBranchSelector({
 
   const selectBranch = async (listedRef: VcsRef) => {
     if (!canUpdateThreadBranch || !branchCwd || !activeProjectCwd || isBranchActionPending) return;
+    if (isWorktreeChangeBlockedForRef(listedRef)) return;
     const isCurrentPick = beginBranchPick();
     const projectCheckoutRoot = activeProjectCheckoutRoot;
     const projectRefName = projectStatusQuery.data?.refName ?? null;

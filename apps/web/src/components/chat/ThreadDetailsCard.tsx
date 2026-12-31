@@ -157,16 +157,19 @@ export function ThreadDetailsCard({
   const card = (
     <div
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
+        "isolate contain-paint grid max-h-full min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden",
+        mode === "inline" && "h-full border-s border-border/70 bg-background",
         mode === "popover" &&
-          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+          "dropdown-glass rounded-2xl max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
       )}
       style={placement ? { maxHeight: height } : undefined}
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
       <ScrollArea scrollFade className="min-h-0">
-        <div ref={setContentElement}>{children(density)}</div>
+        <div ref={setContentElement} className={cn(mode === "inline" && "-mt-2")}>
+          {children(density)}
+        </div>
       </ScrollArea>
     </div>
   );
@@ -216,13 +219,16 @@ export function ThreadDetailsCard({
           // Skip the return transition to avoid overlapping the rising preview.
           className={cn(
             "absolute z-20",
+            // Prolonge la bordure à travers l'en-tête, jusqu'en haut de la fenêtre.
+            "before:pointer-events-none before:absolute before:start-0 before:bottom-full before:h-[calc(var(--chat-header-height)+var(--details-top))] before:w-px before:bg-border/70",
             topInset > 0 && "transition-[top] duration-150 ease-out motion-reduce:transition-none",
           )}
           style={{
+            ["--details-top" as string]: `${placement.y}px`,
             right: placement.right,
             top: placement.y,
             width: placement.width,
-            maxHeight: height,
+            height,
           }}
           data-density={density}
           data-thread-details-panel="inline"

@@ -13,6 +13,7 @@ export function ProjectMonogram({
   readonly color: ProjectIconColor;
   readonly className?: string | undefined;
 }) {
+  const single = Array.from(monogramSegmenter.segment(text)).length === 1;
   // Wrap the tile to avoid menu/button SVG margin trimming.
   return (
     <span
@@ -23,22 +24,20 @@ export function ProjectMonogram({
       <svg
         viewBox="0 0 16 16"
         className={cn(
-          "size-full overflow-hidden rounded-[25%] font-mono select-none",
+          "size-full overflow-hidden rounded-[25%] select-none",
           projectIconColorClassName(color),
         )}
-        style={{
-          backgroundColor: "color-mix(in srgb, currentColor 14%, transparent)",
-        }}
+        // J3: a flat tile with white letters, readable over dark glass.
+        style={{ backgroundColor: "color-mix(in oklab, currentColor 58%, #24211f)" }}
       >
         <text
           x="8"
-          y="10.8"
+          y={single ? 11.5 : 11}
           textAnchor="middle"
-          fill="currentColor"
-          className="font-mono"
-          fontSize="8.25"
-          fontWeight="700"
-          textLength={Array.from(monogramSegmenter.segment(text)).length === 1 ? 6 : 12}
+          className="fill-white font-sans"
+          fontSize={single ? 10 : 8.25}
+          fontWeight="600"
+          textLength={single ? undefined : 11.5}
           lengthAdjust="spacingAndGlyphs"
           textRendering="geometricPrecision"
         >

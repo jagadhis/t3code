@@ -5,7 +5,10 @@ import {
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
 } from "@t3tools/contracts/chatAttachment";
-import { inlineContextReferenceReplacement } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import {
+  formatInlineContextReference,
+  inlineContextReferenceReplacement,
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
@@ -18,6 +21,8 @@ import {
   composerTargetKey,
   useComposerDraftStore,
 } from "../../composerDraftStore";
+import type { ComposerPromptEditorHandle } from "../ComposerPromptEditorTiptap";
+import { imageContextReference } from "../../lib/composerContextRecords";
 import { questionAttachmentDraftId } from "../../questionAttachments";
 import { readComposerImageBytes } from "./composerAttachmentFiles";
 import { MAX_COMPRESSIBLE_SOURCE_BYTES } from "../../lib/imageCompression";
@@ -773,4 +778,59 @@ it("adds a pasted file whose held match was removed while a path fallback ran", 
 
   const files = store.getComposerDraft(target)?.files ?? [];
   expect(await Promise.all(files.map((file) => file.file?.text()))).toEqual(["gold"]);
+});
+
+it("J3 :retire une image citée dans le texte sans demander confirmation", async () => {
+  const target = DraftId.make("intake-remove-image");
+  const file = pastedImage();
+  const image: ComposerImageAttachment = {
+    type: "image",
+    id: "image-a",
+    name: file.name,
+    mimeType: file.type,
+    sizeBytes: file.size,
+    file,
+    previewUrl: "",
+  };
+  const remove = vi.fn();
+  const focus = vi.fn();
+  const input = {
+    activeThreadId: ThreadId.make("thread"),
+    activePendingProgress: null,
+    activePendingIsResponding: false,
+    pendingUserInputs: [],
+    supportsQuestionAttachments: false,
+    isLiteralPendingAnswer: false,
+    projectSelectionRequired: false,
+    questionAttachmentTarget: null,
+    attachmentTargetKey: target,
+    attachmentDraftTarget: target,
+    fileStagingLimit: 1024 * 1024,
+    indirectUploadRoute: null,
+    promptRef: { current: formatInlineContextReference(imageContextReference(image)) },
+    composerImagesRef: { current: [image] },
+    composerFilesRef: { current: [] },
+    composerEditorRef: { current: { focus } as unknown as ComposerPromptEditorHandle },
+    isRevertingCheckpointRef: { current: false },
+    setThreadError: () => {},
+    countReservedAttachments: () => 0,
+    addComposerImage: (image) => [image.id],
+    addComposerImagesToDraft: () => [],
+    addComposerFilesToDraft: () => ({ addedIds: [], committedIds: [] }),
+    removeComposerImageFromDraft: remove,
+    insertAttachmentReferences: () => false,
+  } satisfies IntakeInput;
+  let intake!: Intake;
+  await using _screen = await render(
+    <Harness
+      input={input}
+      ready={(value) => {
+        intake = value;
+      }}
+    />,
+  );
+  await act(async () => intake.removeComposerImage(image.id));
+  expect(remove).toHaveBeenCalledWith(image.id);
+  expect(focus).toHaveBeenCalledOnce();
+  expect(document.querySelector('[role="alertdialog"]')).toBeNull();
 });

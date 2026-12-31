@@ -71,7 +71,15 @@ export function isProviderInstancePickerReady(entry: ProviderInstanceEntry): boo
 }
 
 export function isProviderInstancePickerVisible(entry: ProviderInstanceEntry): boolean {
-  return entry.enabled;
+  // Codex est actif d'office chez T3, même quand son outil n'est pas installé.
+  return entry.enabled && (entry.installed || entry.status !== "error");
+}
+
+export function claudeFirst(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+): ReadonlyArray<ProviderInstanceEntry> {
+  const isClaude = (entry: ProviderInstanceEntry) => entry.driverKind === "claudeAgent";
+  return entries.toSorted((a, b) => Number(isClaude(b)) - Number(isClaude(a)));
 }
 
 export function deriveProviderInstanceEntries(

@@ -21,6 +21,7 @@ import {
   resolveViewedImageAsset,
   resolveWorkEntryToolPresentation,
   toolGroupAction,
+  type ViewedImage,
   workEntryViewedImageDimensions,
   workEntryViewedImagePath,
 } from "@t3tools/client-runtime/work-log/presentation";
@@ -78,7 +79,6 @@ import {
   TimelineRowCtx,
   TimelineRowActivityCtx,
   WorkGroupViewCtx,
-  type TimelineRow,
   type TimelineWorkEntry,
 } from "./timelineRowContext";
 import { MESSAGE_HEADING_LEVEL, TimelineRowTimestamp } from "./TimelineRowParts";
@@ -373,16 +373,25 @@ export const SimpleWorkEntryRow = memo(function SimpleWorkEntryRow(props: WorkEn
   );
 });
 
-export function ViewedImagesTimelineRow({
-  row,
-}: {
-  row: Extract<TimelineRow, { kind: "viewed-images" }>;
-}) {
+const VIEWED_IMAGE_THUMBNAIL_STYLE = {
+  width: "2.25rem",
+  maxWidth: "none",
+  height: "1.375rem",
+  maxHeight: "none",
+  minHeight: 0,
+} as const;
+
+/** J3: as in the Claude app, small enough to share the line of the work that read them. */
+export function ViewedImageThumbnails({ images }: { images: ReadonlyArray<ViewedImage> }) {
   const { threadRef, workspaceRoot, onImageExpand } = use(TimelineRowCtx);
   if (!threadRef) return null;
   return (
-    <div className="flex flex-wrap items-start gap-2 px-0.5" data-image-gallery>
-      {row.images.map(({ path, pending, dimensions }) => {
+    // Four fit; earlier ones are cut off at the start but stay in the opened gallery.
+    <div
+      className="flex h-5.5 max-w-39 shrink-0 justify-end gap-1 overflow-hidden *:shrink-0"
+      data-image-gallery
+    >
+      {images.map(({ path, dimensions }) => {
         const image = resolveViewedImageAsset(path, {
           threadId: threadRef.threadId,
           workspaceRoot,
@@ -392,12 +401,13 @@ export function ViewedImagesTimelineRow({
             key={path}
             environmentId={threadRef.environmentId}
             resource={image.resource}
-            pending={pending}
             alt={image.alt}
             srcFragment={image.srcFragment}
             knownSize={dimensions}
             workspaceRoot={workspaceRoot}
-            maxHeightRem={10}
+            hideUnavailable
+            style={VIEWED_IMAGE_THUMBNAIL_STYLE}
+            className="rounded-sm object-cover object-top"
             onImageExpand={onImageExpand}
           />
         ) : null;

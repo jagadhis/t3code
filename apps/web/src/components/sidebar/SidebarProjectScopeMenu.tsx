@@ -4,7 +4,14 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  SettingsIcon,
+  SquarePenIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -25,7 +32,12 @@ import { ProjectRowActions } from "../ProjectComboboxRow";
 import { ProjectEnvironmentBadge } from "../ProjectEnvironmentBadge";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { isProjectPinShortcut, ProjectPinButton } from "../ProjectPinButton";
-import { ADD_PROJECT_SCOPE_ITEM_VALUE, reduceSidebarProjectScopeMenuState } from "../Sidebar.logic";
+import {
+  ADD_PROJECT_SCOPE_ITEM_VALUE,
+  reduceSidebarProjectScopeMenuState,
+  START_SCRATCH_SCOPE_ITEM_VALUE,
+} from "../Sidebar.logic";
+import { useScratchProject } from "~/hooks/useScratchProject";
 import { useVirtualizedCombobox, VirtualizedComboboxList } from "../VirtualizedComboboxList";
 import { Button } from "../ui/button";
 import {
@@ -80,6 +92,8 @@ export interface SidebarProjectScopeMenuProps {
   readonly onToggleProjectScopeKey: (key: string) => void;
   readonly onOpenProjectSettings: (projectGroup: SidebarProjectSnapshot) => void;
   readonly onOpenAddProject: () => void;
+  /** J3: names and colors of the other machines. */
+  readonly reglageNuages?: ReactNode;
 }
 
 /**
@@ -102,6 +116,7 @@ export function SidebarProjectScopeMenu({
   onToggleProjectScopeKey,
   onOpenProjectSettings,
   onOpenAddProject,
+  reglageNuages,
 }: SidebarProjectScopeMenuProps) {
   const gt = useGT();
   const selected = environments.filter(
@@ -139,12 +154,19 @@ export function SidebarProjectScopeMenu({
   // Safari may click after Ctrl+click opens settings; suppress that selection until the picker reopens.
   const suppressNextScopeChangeRef = useRef(false);
 
+  // J3 : « Partir de zéro » est toujours proposé : tant que son projet n'existe pas, il le crée.
+  const { scratchEnvironmentId, startScratchThread } = useScratchProject();
+  const scratchKeys = scopeGroups
+    .filter((project) => project.isScratch)
+    .map((project) => project.projectKey);
+  const scratchTarget = scratchKeys.length === 0 ? scratchEnvironmentId(null) : null;
   // Keeping string keys available while closed lets Base UI track selectedIndex before open
   // without allocating row maps or search sets.
   const baseKeys: readonly string[] = [
     ADD_PROJECT_SCOPE_ITEM_VALUE,
+    ...(scratchTarget === null ? scratchKeys : [START_SCRATCH_SCOPE_ITEM_VALUE]),
     ALL_PROJECTS_SCOPE_VALUE,
-    ...scopeGroups.map((project) => project.projectKey),
+    ...scopeGroups.filter((project) => !project.isScratch).map((project) => project.projectKey),
   ];
   const projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot> = hasPopupContent
     ? new Map(scopeGroups.map((project) => [project.projectKey, project] as const))
@@ -171,7 +193,11 @@ export function SidebarProjectScopeMenu({
     !hasPopupContent || normalizedQuery.length === 0
       ? orderedKeys
       : orderedKeys.filter((key) => {
-          if (key === ALL_PROJECTS_SCOPE_VALUE || key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
+          if (
+            key === ALL_PROJECTS_SCOPE_VALUE ||
+            key === ADD_PROJECT_SCOPE_ITEM_VALUE ||
+            key === START_SCRATCH_SCOPE_ITEM_VALUE
+          ) {
             return false;
           }
           const project = projectGroupByScopeKey.get(key);
@@ -183,6 +209,7 @@ export function SidebarProjectScopeMenu({
 
   const labelForKey = (key: string) => {
     if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
+    if (key === START_SCRATCH_SCOPE_ITEM_VALUE) return gt`No project`;
     if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
     return projectGroupByScopeKey.get(key)?.displayName ?? key;
   };
@@ -207,6 +234,11 @@ export function SidebarProjectScopeMenu({
     if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
       dispatchMenu({ type: "open-changed", open: false });
       onOpenAddProject();
+      return;
+    }
+    if (key === START_SCRATCH_SCOPE_ITEM_VALUE) {
+      dispatchMenu({ type: "open-changed", open: false });
+      if (scratchTarget !== null) void startScratchThread(scratchTarget);
       return;
     }
     if (key === ALL_PROJECTS_SCOPE_VALUE) {
@@ -257,6 +289,7 @@ export function SidebarProjectScopeMenu({
         if (!key) return;
         if (
           key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
+          key !== START_SCRATCH_SCOPE_ITEM_VALUE &&
           key !== ALL_PROJECTS_SCOPE_VALUE &&
           eventDetails.event instanceof MouseEvent &&
           eventDetails.event.shiftKey
@@ -281,41 +314,12 @@ export function SidebarProjectScopeMenu({
           />
         }
       >
-        {scopedProjectGroups.length > 1 ? (
-          <span className="flex shrink-0">
-            {scopedProjectGroups.slice(0, 2).map((project, index) => (
-              <span
-                key={project.projectKey}
-                className={
-                  index === 0 ? "flex" : "-ml-1 flex rounded-[25%] bg-sidebar ring-2 ring-sidebar"
-                }
-              >
-                <ProjectFavicon
-                  project={project}
-                  fallbackProjects={groupIconFallbacks(project.memberProjects, project)}
-                  className="size-3.5"
-                />
-              </span>
-            ))}
-          </span>
-        ) : scopedProjectGroups[0] ? (
-          <span className="flex shrink-0">
-            <ProjectFavicon
-              project={scopedProjectGroups[0]}
-              fallbackProjects={groupIconFallbacks(
-                scopedProjectGroups[0].memberProjects,
-                scopedProjectGroups[0],
-              )}
-              className="size-4"
-            />
-          </span>
-        ) : (
-          <ListFilterIcon className="size-4" />
-        )}
-        {filtered ? (
+        {/* J3: the filter icon never changes, a dot says a filter is on. */}
+        <ListFilterIcon className="size-4" />
+        {filtered || scopedProjectGroups.length > 0 ? (
           <span
             aria-hidden
-            className="absolute top-1 right-1 size-1.5 rounded-full bg-warning ring-2 ring-sidebar"
+            className="absolute top-1 right-1 size-1.5 rounded-full bg-white light:bg-foreground"
           />
         ) : null}
       </ComboboxTrigger>
@@ -382,7 +386,9 @@ export function SidebarProjectScopeMenu({
           aria-label={gt`Projects`}
           renderItem={(key, index) => {
             const label = labelForKey(key);
-            if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
+            if (key === ADD_PROJECT_SCOPE_ITEM_VALUE || key === START_SCRATCH_SCOPE_ITEM_VALUE) {
+              const ActionIcon =
+                key === ADD_PROJECT_SCOPE_ITEM_VALUE ? FolderPlusIcon : SquarePenIcon;
               return (
                 <ComboboxItem
                   key={key}
@@ -392,7 +398,7 @@ export function SidebarProjectScopeMenu({
                   hideIndicator
                   value={key}
                 >
-                  <FolderPlusIcon className="size-4 shrink-0" />
+                  <ActionIcon className="size-4 shrink-0" />
                   <span dir="auto" className="min-w-0 truncate text-sm">
                     {label}
                   </span>
@@ -492,6 +498,7 @@ export function SidebarProjectScopeMenu({
             onChange={onChangeEnvironmentFilter}
           />
         ) : null}
+        {reglageNuages}
       </ComboboxPopup>
     </Combobox>
   );

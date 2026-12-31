@@ -1,4 +1,5 @@
 import type { ChatComposerProps } from "./ChatComposer";
+import { ID_RETOUR } from "../j3/menuSlash.logic";
 import { type ComposerCommandItem } from "./ComposerCommandMenu";
 import {
   type ComposerDispatchMode,
@@ -288,7 +289,8 @@ export function composerCommandKeyHandler(input: {
         (submissionIntent === "foreground" && !event.metaKey && !event.ctrlKey))
     ) {
       const currentItems = composerMenuItemsRef.current;
-      const selectedItem = activeComposerMenuItemRef.current ?? currentItems[0];
+      const selectedItem =
+        activeComposerMenuItemRef.current ?? currentItems.find((item) => item.id !== ID_RETOUR);
       if (
         (key === "ArrowDown" || key === "ArrowUp") &&
         currentItems.length > 0 &&
@@ -297,6 +299,16 @@ export function composerCommandKeyHandler(input: {
         !event.ctrlKey
       ) {
         nudgeComposerMenuHighlight(key);
+        return true;
+      }
+      // Rien de choisi ni de tapé : Entrée ne doit ni deviner un skill, ni envoyer « / ».
+      if (
+        key === "Enter" &&
+        trigger?.kind === "slash-command" &&
+        trigger.query.trim() === "" &&
+        !activeComposerMenuItemRef.current &&
+        currentItems.length > 0
+      ) {
         return true;
       }
       if ((key === "Enter" || key === "Tab") && selectedItem) {

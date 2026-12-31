@@ -55,7 +55,7 @@ import {
   type PendingApproval,
   deriveTimelineEntriesFromVisibleTurnItems,
 } from "../../session-logic";
-import { ViewedImagesTimelineRow } from "./TimelineWorkEntryRow";
+import { ViewedImageThumbnails } from "./TimelineWorkEntryRow";
 import { thoughtPreviewMarkdown } from "./TimelineWorkEntryRow.logic";
 import { wordsHast } from "~/markdown/wordsHast";
 import { TimelineRowCtx } from "./timelineRowContext";
@@ -349,6 +349,9 @@ it("opens Edit on the first destination prompt and only offers a conversation re
   expect(onConfirm).toHaveBeenCalledWith(1, MessageId.make("destination"), false);
 });
 
+// J3 : une réponse s'écrit peu à peu, le bas est donc rejoint un peu plus tard.
+const J3_WRITES_REPLY = { timeout: 5_000 };
+
 describe("MessagesTimeline work rows", () => {
   it("stays at the end when a shorter question reveals an unmeasured earlier reply", async () => {
     setup();
@@ -511,7 +514,7 @@ describe("MessagesTimeline work rows", () => {
         ]}
       />,
     );
-    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2));
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThan(2), J3_WRITES_REPLY);
   });
 
   it("keeps a turn the reader expanded open when the next run starts", async () => {
@@ -587,9 +590,9 @@ describe("MessagesTimeline work rows", () => {
     using scrollTo = vi.spyOn(viewport, "scrollTo");
     const pinnedEnd = (behavior: ScrollBehavior) =>
       vi.waitFor(() => {
-        expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ behavior }));
+        expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior }));
         expect(distanceFromEnd()).toBeLessThan(2);
-      });
+      }, J3_WRITES_REPLY);
 
     // Read after Legend's resize observers and their microtasks, before the frame paints.
     const distanceAfterResize = (change: () => void) =>
@@ -609,6 +612,7 @@ describe("MessagesTimeline work rows", () => {
     await vi.waitFor(() =>
       expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" })),
     );
+    scrollTo.mockClear();
     expect(
       await distanceAfterResize(() => {
         container.style.width = "380px";
@@ -617,6 +621,7 @@ describe("MessagesTimeline work rows", () => {
     await pinnedEnd("instant");
 
     // Normal streaming growth with a steady viewport still scrolls smoothly.
+    scrollTo.mockClear();
     await screen.rerender(
       <MessagesTimeline
         {...props}
@@ -2210,6 +2215,27 @@ describe("MessagesTimeline attachments", () => {
     await vi.waitFor(() => expect(one!.isConnected).toBe(false));
   });
 
+  it("draws nothing for a viewed image whose file is gone", async () => {
+    stubbedAsset.failed = true;
+    onTestFinished(() => {
+      stubbedAsset.failed = false;
+    });
+    await using screen = await renderElement(
+      <TimelineRowCtx
+        value={
+          {
+            threadRef: { environmentId: ENVIRONMENT_ID, threadId: ThreadId.make("thread-1") },
+            workspaceRoot: "/repo",
+            onImageExpand: vi.fn(),
+          } as never
+        }
+      >
+        <ViewedImageThumbnails images={[{ path: "/repo/deleted.png", pending: false }]} />
+      </TimelineRowCtx>,
+    );
+    expect(screen.container.querySelector("[data-image-gallery]")?.children).toHaveLength(0);
+  });
+
   it("opens a viewed image as a gallery of the images beside it", async () => {
     stubbedAsset.url =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
@@ -2227,16 +2253,11 @@ describe("MessagesTimeline attachments", () => {
           } as never
         }
       >
-        <ViewedImagesTimelineRow
-          row={{
-            kind: "viewed-images",
-            id: "viewed",
-            createdAt: CREATED_AT,
-            images: ["/repo/first.png", "/repo/second.png", "/repo/third.png"].map((path) => ({
-              path,
-              pending: false,
-            })),
-          }}
+        <ViewedImageThumbnails
+          images={["/repo/first.png", "/repo/second.png", "/repo/third.png"].map((path) => ({
+            path,
+            pending: false,
+          }))}
         />
       </TimelineRowCtx>,
     );

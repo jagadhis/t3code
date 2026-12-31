@@ -23,8 +23,12 @@ it("copies a fenced command without the fence's closing newline", async () => {
     </MarkdownCodeBlock>,
     { router: false }, // The code block reads no route state.
   );
+  const copyButton = screen.getByRole("button", { name: "Copy code" });
+  // J3 : aucun bouton de retour à la ligne, et une icône de copie bien visible.
+  expect(screen.getByRole("toolbar").element().querySelectorAll("button")).toHaveLength(1);
+  expect(copyButton.element().querySelector("svg")!.getBoundingClientRect().width).toBe(18);
   using write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-  await screen.getByRole("button", { name: "Copy code" }).click();
+  await copyButton.click();
   await vi.waitFor(() => expect(write).toHaveBeenCalledWith("sudo pacman -S patchelf"));
 });
 

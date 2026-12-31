@@ -141,6 +141,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { useScratchProject } from "../hooks/useScratchProject";
+import { useSelectionInitiale } from "./j3/useSelectionInitiale";
 import { useWorkflowEnvironmentIds } from "./workflows/useWorkflowEnvironmentIds";
 import { useStartTriage } from "../hooks/useStartTriage";
 import { pickTriageEnvironment } from "@t3tools/client-runtime/state/triage-target";
@@ -1108,6 +1109,17 @@ function OpenCommandPaletteDialog(props: {
     rowOrderKey("new-thread-in"),
     true,
   );
+  // J3 : la ligne d'où l'on vient, le projet du chat affiché ou « Partir de zéro ».
+  const currentPickerEntry =
+    currentProjectId === null ? undefined : projectPickerEntries.find((entry) => entry.isPreferred);
+  const currentThreadItemValue = !currentPickerEntry
+    ? null
+    : isScratchProject(
+          currentPickerEntry.targetProject,
+          scratchWorkspaceRootFor(currentPickerEntry.targetProject.environmentId),
+        )
+      ? NEW_THREAD_NO_PROJECT_VALUE
+      : `new-thread-in:${currentPickerEntry.targetProject.environmentId}:${currentPickerEntry.targetProject.id}`;
   // Root search suggestions copy these numbers; the picker renumbers its shown rows below.
   const projectJumpItems = new Map(
     enumerateCommandPaletteItems(
@@ -3085,6 +3097,19 @@ function OpenCommandPaletteDialog(props: {
       .find((item) => item.shortcutCommand === command),
   );
 
+  // J3 : la liste des projets s'ouvre sur la ligne d'où l'on vient.
+  const initialItemIndex =
+    paletteMode === "submenu" &&
+    query === "" &&
+    resultRows.itemValues.includes(NEW_THREAD_NO_PROJECT_VALUE)
+      ? resultRows.itemValues.findIndex((value) => value === currentThreadItemValue)
+      : -1;
+  const initialItemValue = resultRows.itemValues[initialItemIndex] ?? null;
+  useSelectionInitiale(initialItemValue === null ? null : initialItemIndex, () => {
+    highlightClearedRef.current = false;
+    setHighlightedItemValue(resultRows.itemValues[0] ?? null);
+  });
+
   const inputPlaceholder =
     workspaceFolder !== null
       ? gt`Choose a workspace folder`
@@ -3365,7 +3390,8 @@ function OpenCommandPaletteDialog(props: {
       if (rowsAreStale) flushSync(() => setEnteredSearch(searchState));
       // The new rows move the highlight to whatever took its position, so look up the row chosen before.
       const highlightedItem =
-        findActiveItem(highlightedItemValue) ?? (rowsAreStale ? findActiveItem(null) : null);
+        findActiveItem(highlightedItemValue ?? initialItemValue) ??
+        (rowsAreStale ? findActiveItem(null) : null);
       if (highlightedItem || rowsAreStale) {
         (event as typeof event & { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
         event.preventDefault();
@@ -3752,6 +3778,7 @@ function OpenCommandPaletteDialog(props: {
           listRef={resultListRef}
           highlight={highlight}
           highlightsFirstRow={autoHighlightsFirstRow}
+          initialItemValue={initialItemValue}
           pendingItemValue={pendingBrowseItemValue}
           isActionsOnly={isActionsOnly}
           keybindings={keybindings}

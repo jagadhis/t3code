@@ -1208,7 +1208,7 @@ describe("deriveMessagesTimelineRows", () => {
       id: string,
       ordinal: number,
       filePath: string,
-      status: "completed" | "failed" = "completed",
+      status: "completed" | "failed" | "running" = "completed",
     ) => ({
       ...base(id, ordinal),
       status,
@@ -1236,6 +1236,8 @@ describe("deriveMessagesTimelineRows", () => {
         read("read-missing", 3, "/repo/docs/missing.png", "failed"),
         read("read-sidebar-again", 4, "/repo/docs/sidebar.png"),
         read("read-topbar", 5, "/repo/docs/topbar.png"),
+        // An image still being read has no thumbnail yet.
+        ...(settled ? [] : [read("read-pending", 5.5, "/repo/docs/pending.png", "running")]),
         settled
           ? {
               ...base("answer", 6),
@@ -1278,18 +1280,15 @@ describe("deriveMessagesTimelineRows", () => {
         turnDiffSummaries: [],
         supportsConversationRollback: false,
       });
-      return rows.flatMap((row, index) =>
-        row.kind === "viewed-images"
-          ? [{ after: rows[index - 1]?.kind, paths: row.images.map(({ path }) => path) }]
-          : [],
+      return rows.flatMap((row) =>
+        row.viewedImages ? [{ on: row.kind, paths: row.viewedImages.map(({ path }) => path) }] : [],
       );
     };
     const paths = ["/repo/docs/sidebar.png", "/repo/docs/topbar.png"];
 
-    expect(viewedImages(false)).toEqual([{ after: "work-live", paths }]);
-    // A settled turn's fold keeps hiding its work, images included, until it is opened.
-    expect(viewedImages(true)).toEqual([]);
-    expect(viewedImages(true, new Set([runId]))).toEqual([{ after: "work-toggle", paths }]);
+    expect(viewedImages(false)).toEqual([{ on: "work-live", paths }]);
+    expect(viewedImages(true)).toEqual([{ on: "turn-fold", paths }]);
+    expect(viewedImages(true, new Set([runId]))).toEqual([{ on: "work-toggle", paths }]);
   });
 
   it("reuses one activity row for initial thinking and the latest tool", () => {

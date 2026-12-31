@@ -21,6 +21,8 @@ function Composer() {
           listId="composer-suggestions"
           composerFormRef={composerFormRef}
           items={[]}
+          slashGroups={[]}
+          query=""
           resolvedTheme="light"
           isLoading={false}
           triggerKind="pull-request"

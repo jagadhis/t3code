@@ -214,8 +214,10 @@ function VirtualizedComboboxListInner({
     if (!metrics) return;
     const contentLength = Math.ceil(metrics.contentLength);
     const nextHeight = contentLength > 0 ? Math.min(contentLength, MAX_LIST_HEIGHT) : null;
-    const nextTopFade = !metrics.isAtStart;
-    const nextBottomFade = !metrics.isAtEnd;
+    // J3 : sans rien à faire défiler, pas de fondu, qui grisait la première ligne.
+    const canScroll = metrics.contentLength > metrics.scrollLength + 1;
+    const nextTopFade = canScroll && !metrics.isAtStart;
+    const nextBottomFade = canScroll && !metrics.isAtEnd;
     const nextOverflows = contentLength > MAX_LIST_HEIGHT || nextTopFade || nextBottomFade;
     setLayoutState((current) =>
       current.height === nextHeight &&

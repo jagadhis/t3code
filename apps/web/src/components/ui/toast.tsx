@@ -48,6 +48,7 @@ export type ThreadToastData = {
   onClose?: (() => void) | undefined;
   dismissAfterVisibleMs?: number;
   hideCopyButton?: boolean;
+  hideCloseButton?: boolean;
   copyText?: string;
   additionalActions?: ReadonlyArray<{
     id: string;
@@ -762,7 +763,7 @@ function Toasts({ position }: { position: ToastPosition }) {
                 dismissAfterVisibleMs={toast.data?.dismissAfterVisibleMs}
                 toastId={toast.id}
               />
-              <div className={toastCornerDismissClass}>
+              <div className={cn(toastCornerDismissClass, toast.data?.hideCloseButton && "hidden")}>
                 <button
                   aria-label={gt`Dismiss notification`}
                   className={toastCornerOrbClass}

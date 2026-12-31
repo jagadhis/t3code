@@ -668,6 +668,19 @@ export const UserFilledIcon: Icon = (props) => (
   />
 );
 
+/** J3: the outline cloud was too faint beside the time. */
+export const CloudFilledIcon: Icon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path d="M17.5 20H9A8 8 0 1 1 16.4 9h1.1a5.5 5.5 0 1 1 0 11Z" />
+  </svg>
+);
+
+export const FolderFilledIcon: Icon = (props) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path d="M2 6.5A2.5 2.5 0 0 1 4.5 4h4.3a2.5 2.5 0 0 1 1.77.73L12.3 6.5h7.2A2.5 2.5 0 0 1 22 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5Z" />
+  </svg>
+);
+
 export const AlarmClockFilledIcon: Icon = (props) => (
   <FilledGlyphIcon
     shape={<circle cx="12" cy="13" r="8" />}

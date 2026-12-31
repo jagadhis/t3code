@@ -56,8 +56,12 @@ const resolveOpenInOptions = (
     }));
 };
 
-function getOpenInIconClass(kind: OpenInOption["kind"]) {
-  return cn(kind === "brand" ? "text-foreground opacity-100" : "text-muted-foreground");
+function getOpenInIconClass({ kind, value }: OpenInOption) {
+  return cn(
+    kind === "brand" ? "text-foreground opacity-100" : "text-muted-foreground",
+    // Les logos d'éditeurs touchent leur cadre, contrairement au Finder et aux autres icônes.
+    value !== "file-manager" && "scale-85",
+  );
 }
 
 export const OpenInPicker = memo(function OpenInPicker({
@@ -175,19 +179,22 @@ export const OpenInPicker = memo(function OpenInPicker({
               <T>No installed editors found</T>
             </MenuItem>
           )}
-          {options.map(({ label, Icon, value, kind }) => (
-            <MenuItem
-              disabled={!openInCwd || !canOpenEditor}
-              key={value}
-              onClick={() => setPreferredEditor(value)}
-            >
-              <Icon aria-hidden="true" className={getOpenInIconClass(kind)} />
-              <MenuItemLabel>{label}</MenuItemLabel>
-              {value === preferredEditor && openFavoriteEditorShortcutLabel && (
-                <MenuShortcut>{openFavoriteEditorShortcutLabel}</MenuShortcut>
-              )}
-            </MenuItem>
-          ))}
+          {options.map((option) => {
+            const { label, Icon, value } = option;
+            return (
+              <MenuItem
+                disabled={!openInCwd || !canOpenEditor}
+                key={value}
+                onClick={() => setPreferredEditor(value)}
+              >
+                <Icon aria-hidden="true" className={getOpenInIconClass(option)} />
+                <MenuItemLabel>{label}</MenuItemLabel>
+                {value === preferredEditor && openFavoriteEditorShortcutLabel && (
+                  <MenuShortcut>{openFavoriteEditorShortcutLabel}</MenuShortcut>
+                )}
+              </MenuItem>
+            );
+          })}
           {remote.mode === "remote-links" && !remoteHintSeen && (
             <MenuItem disabled>
               {environmentLabel !== null
@@ -226,7 +233,7 @@ export const OpenInPicker = memo(function OpenInPicker({
           aria-hidden="true"
           className={cn(
             isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5",
-            getOpenInIconClass(primaryOption.kind),
+            getOpenInIconClass(primaryOption),
           )}
         />
       ) : (

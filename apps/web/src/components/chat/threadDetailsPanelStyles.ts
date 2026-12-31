@@ -54,3 +54,14 @@ export const BACKGROUND_WORK_TOOLTIP = {
   sideOffset: 4,
   collisionAvoidance: { align: "shift", fallbackAxisSide: "none" },
 } as const;
+
+/** J3 : la ligne « Contexte », à la même taille que les autres lignes du volet. */
+export const THREAD_DETAILS_PANEL_GAUGE_ROW_CLASS =
+  "flex h-8 gap-2.5 border border-transparent text-[13px]";
+
+/** J3 : le détail d'une ligne dépliée, sur toute la largeur, de l'icône au chevron. */
+export const THREAD_DETAILS_PANEL_NESTED_CLASS = "mx-px flex flex-wrap gap-x-3 gap-y-1 px-1 pt-0.5";
+
+/** J3 : libellé et valeur, puis une barre fine dessous. */
+export const THREAD_DETAILS_PANEL_NESTED_ROW_CLASS =
+  "grid basis-full grid-cols-[minmax(0,1fr)_auto] items-center gap-y-1.5 rounded-md px-1.5 py-1.5 text-foreground/80 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";

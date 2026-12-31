@@ -8,7 +8,10 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { OrchestrationV2ProviderTurnTokenUsage } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
-import { formatContextWindowCompactionMessage } from "../components/chat/compaction.logic";
+import {
+  effectiveContextWindow,
+  formatContextWindowCompactionMessage,
+} from "../components/chat/compaction.logic";
 import * as DateTime from "effect/DateTime";
 import { makeThreadProjectionFixture } from "../test-fixtures";
 import { formatContextWindowTokens } from "./contextWindow";
@@ -204,5 +207,16 @@ describe("formatContextWindowTokens", () => {
       fa.format(500),
       `${fa.format(200)}k`,
     ]);
+  });
+});
+
+describe("effectiveContextWindow", () => {
+  it("shows the compaction window when it is below the model's", () => {
+    expect(effectiveContextWindow(1_000_000, 367_000)).toBe(400_000);
+  });
+  it("never exceeds the model's window", () => {
+    expect(effectiveContextWindow(200_000, 180_000)).toBe(200_000);
+    expect(effectiveContextWindow(1_000_000, null)).toBe(1_000_000);
+    expect(effectiveContextWindow(null, 367_000)).toBeNull();
   });
 });

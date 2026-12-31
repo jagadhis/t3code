@@ -1233,6 +1233,7 @@ export function pullRequestMatchesSearchQuery(
 }
 
 export const ADD_PROJECT_SCOPE_ITEM_VALUE = "add-project";
+export const START_SCRATCH_SCOPE_ITEM_VALUE = "start-scratch";
 
 interface SidebarProjectScopeMenuState {
   readonly open: boolean;

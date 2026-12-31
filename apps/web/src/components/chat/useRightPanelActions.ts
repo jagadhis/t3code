@@ -54,6 +54,7 @@ interface RightPanelActionsInput {
   readonly serverSettings: ServerSettings | null;
   readonly pullRequestPanelTarget: ReturnType<typeof threadPullRequestPanelTarget> | null;
   readonly threadPanelPresentation: ThreadPanelPresentation;
+  readonly threadPanelAvailable: boolean;
   readonly isServerThread: boolean;
   /** A side chat pane; the main view already answers preview bus actions. */
   readonly embedded: boolean;
@@ -96,6 +97,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     serverSettings,
     pullRequestPanelTarget,
     threadPanelPresentation,
+    threadPanelAvailable,
     isServerThread,
     embedded,
     diffAvailable,
@@ -282,7 +284,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
-    if (!activeThreadRef) return;
+    if (!activeThreadRef || !threadPanelAvailable) return;
     const store = useRightPanelStore.getState();
     if (threadPanelPresentation === "inline") {
       const open = selectThreadPanelOpen(

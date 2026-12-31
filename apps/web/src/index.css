@@ -740,6 +740,41 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
   }
 }
 
+/* J3 : l'outil terminé s'efface en montant, puis le suivant arrive de juste en dessous. */
+@keyframes activite-sort {
+  to {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+@keyframes activite-entre {
+  from {
+    transform: translateY(5px);
+    opacity: 0;
+  }
+}
+
+@keyframes accueil-titre-entre {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .activite-sort {
+    animation: activite-sort 110ms ease-in forwards;
+  }
+
+  .activite-entre {
+    animation: activite-entre 200ms 80ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .accueil-titre {
+    animation: accueil-titre-entre 240ms ease-out backwards;
+  }
+}
+
 @utility visible-animate-spin {
   animation: var(--animate-spin);
   animation-play-state: var(--visible-animation-state, paused);
@@ -795,7 +830,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     transparent 100%
   );
   mask-repeat: no-repeat;
-  animation: live-activity-focus 2.2s steps(30) infinite;
+  animation: live-activity-focus 2.2s linear infinite;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 
@@ -808,7 +843,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility live-activity-focus-counter {
   width: 100%;
-  animation: live-activity-focus-counter 2.2s steps(30) infinite;
+  animation: live-activity-focus-counter 2.2s linear infinite;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 
@@ -1301,6 +1336,26 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 }
 @utility pr-safe {
   padding-right: max(env(safe-area-inset-right), 0px);
+}
+
+/* J3 : un nom d'onglet trop long continue sous la croix (24px : l'écart et la croix), et s'efface dès qu'elle s'affiche. */
+@utility tab-title-fade {
+  flex-shrink: 0;
+  width: calc(100% + 24px);
+  overflow: hidden;
+  text-align: left;
+  white-space: nowrap;
+  mask-image: linear-gradient(to right, black calc(100% - 14px), transparent);
+
+  [data-active-tab="true"] &,
+  [data-active-tab]:hover &,
+  [data-active-tab]:has([data-tab-close]:focus-visible) & {
+    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent calc(100% - 16px));
+  }
+
+  @media (pointer: coarse) {
+    mask-image: linear-gradient(to right, black calc(100% - 26px), transparent calc(100% - 16px));
+  }
 }
 
 /* Grain texture for chrome surfaces that float above the body (see the
@@ -2154,6 +2209,92 @@ code {
   background: var(--app-scrollbar-thumb-hover);
 }
 
+/* J3 : flèche ronde de Claude, trois points qui respirent pendant une réponse. */
+.fleche-bas {
+  --respiration: 650ms ease-in-out infinite alternate;
+  animation: accueil-titre-entre 90ms ease-out;
+  transition: translate 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* La pastille de dictée garde sa place au-dessus de la saisie : la flèche passe par-dessus. */
+div:has(~ [data-chat-composer-overlay] [data-chat-composer-dictation-pill]) .fleche-bas {
+  translate: 0 -38px;
+}
+
+.fleche-bas[data-en-cours] > button {
+  border-color: color-mix(in srgb, var(--foreground) 16%, transparent) !important;
+}
+
+.fleche-bas-sort {
+  animation: fleche-bas-sort 90ms ease-in forwards;
+}
+
+.fleche-bas-points {
+  position: relative;
+  width: 3.5px;
+  height: 3.5px;
+}
+
+.fleche-bas-points > span {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--foreground);
+}
+
+.fleche-bas-points > :first-child {
+  --ecart: -1;
+}
+
+.fleche-bas-points > :last-child {
+  --ecart: 1;
+}
+
+.fleche-bas-points > :not(:nth-child(2)) {
+  transform: translateX(calc(var(--ecart) * 6.75px));
+  animation: fleche-bas-bord var(--respiration);
+}
+
+.fleche-bas-points > :nth-child(2) {
+  transform: scale(0.72);
+  animation: fleche-bas-centre var(--respiration);
+}
+
+@keyframes fleche-bas-bord {
+  from {
+    transform: translateX(calc(var(--ecart) * 4.75px)) scale(0.72);
+  }
+}
+
+@keyframes fleche-bas-centre {
+  from {
+    transform: none;
+  }
+}
+
+@keyframes fleche-bas-sort {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fleche-bas,
+  .fleche-bas-points > span {
+    animation: none !important;
+    transition: none;
+  }
+
+  .fleche-bas-sort {
+    animation-duration: 1ms;
+  }
+}
+
+/* J3 : la conversation dessine sa propre barre, voir BarreConversation.tsx. */
+[data-barre-j3]::-webkit-scrollbar-thumb {
+  background: transparent !important;
+}
+
 /* Chat markdown rendering */
 
 .chat-markdown > :first-child {
@@ -2567,6 +2708,32 @@ code {
     [data-language="plaintext" i]
   ) {
   color: var(--contrast-foreground) !important;
+}
+
+/* J3 : le texte reçu par paragraphes s'écrit au fil de l'eau (revelationTexte.ts). */
+.chat-markdown[data-revelation] {
+  overflow-y: clip;
+
+  & ::highlight(j3-attente) {
+    color: transparent;
+  }
+
+  & ::highlight(j3-fondu-1) {
+    color: color-mix(in srgb, var(--foreground) 25%, transparent);
+  }
+
+  & ::highlight(j3-fondu-2) {
+    color: color-mix(in srgb, var(--foreground) 50%, transparent);
+  }
+
+  & ::highlight(j3-fondu-3) {
+    color: color-mix(in srgb, var(--foreground) 75%, transparent);
+  }
+}
+
+/* Copier, répondre et l'heure attendent la fin du texte, sinon ils descendent avec lui. */
+[data-ecriture] [data-assistant-meta] {
+  opacity: 0;
 }
 
 /* Paragraphs and code blocks arrive in chunks while a response streams. Fade
@@ -3026,4 +3193,200 @@ code {
 
 .messages-timeline-scroll:focus-visible {
   outline: none;
+}
+
+/* Keep the editable line between the two actions. Let long prompts grow upward. */
+@container composer-surface (min-width: 30rem) {
+  [data-simple-composer] {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: end;
+    /* Same space above and below, so the line sits on the card's centre. */
+    padding: 0.3125rem 0.5rem;
+    column-gap: 0.375rem;
+
+    & [data-chat-composer-body] {
+      grid-area: 1 / 2;
+      min-width: 0;
+      padding: 0 0.25rem;
+    }
+    /* One line is exactly as tall as the buttons, with the text centred in it. */
+    & .composer-tiptap {
+      margin-block: 0;
+      min-height: 2.25rem;
+      padding-block: calc((2.25rem - 1lh) / 2);
+    }
+    & [data-chat-composer-body] .text-placeholder {
+      padding-block: calc((2.25rem - 1lh) / 2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    & [data-chat-composer-footer],
+    & [data-chat-composer-actions="right"] {
+      display: contents;
+    }
+    & [data-chat-composer-footer] > .me-2 {
+      grid-area: 1 / 1;
+      margin: 0;
+      align-self: end;
+      display: flex;
+      align-items: center;
+      height: 2.25rem;
+    }
+    & [data-composer-submit-actions] {
+      grid-area: 1 / 3;
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      min-height: 2.25rem;
+    }
+    & [data-chat-composer-footer-controls] {
+      grid-area: 2 / 1 / auto / -1;
+      margin-top: 0.125rem;
+      justify-content: end;
+      color: var(--muted-foreground);
+      & button,
+      & [role="combobox"] {
+        font-size: 0.75rem;
+        font-weight: 400;
+        height: 1.625rem;
+      }
+    }
+  }
+  /* Several lines or attachments: the text takes the full width, above the buttons. */
+  [data-simple-composer="stacked"] {
+    & [data-chat-composer-body] {
+      grid-area: 1 / 1 / auto / -1;
+      padding: 0 0.625rem 0.125rem;
+    }
+    /* Vignettes à la même distance du bord en haut et à gauche. */
+    & [data-composer-media] {
+      margin-block-start: 0.5rem;
+      margin-inline-start: -0.25rem;
+    }
+    & [data-composer-media] ~ [data-composer-media] {
+      margin-block-start: 0;
+    }
+    & [data-chat-composer-footer] > .me-2 {
+      grid-area: 2 / 1;
+      /* The glyph's left edge, not its button's, lines up with the text. */
+      margin-inline-start: 0.1875rem;
+    }
+    & [data-composer-submit-actions] {
+      grid-area: 2 / 3;
+    }
+    & [data-niveau-dictee] {
+      grid-area: 2 / 2;
+      height: 2.25rem;
+    }
+    & [data-chat-composer-footer-controls] {
+      grid-area: 3 / 1 / auto / -1;
+    }
+  }
+}
+
+/* Model, effort and permissions in the row under the card, like Claude. */
+[data-chat-composer-strip-controls] {
+  color: var(--muted-foreground);
+  & button,
+  & [role="combobox"] {
+    font-size: 0.75rem;
+    font-weight: 400;
+    height: 1.625rem;
+  }
+}
+
+/* Send, Stop and their glyphs: each state fades in from slightly smaller, never popping.
+   Transitions (not keyframes) so a quick send, spin, stop sequence retargets instead of restarting. */
+.composer-primary-button {
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 120ms ease;
+  @starting-style {
+    opacity: 0;
+    scale: 0.85;
+  }
+}
+.composer-primary-glyph {
+  transition:
+    opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
+    scale 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  @starting-style {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .composer-primary-button,
+  .composer-primary-glyph {
+    transition-property: opacity, background-color;
+    @starting-style {
+      scale: 1;
+    }
+  }
+}
+
+/* J3: the row under the composer is a tray tucked under the card (rounded bottom,
+   inset sides, same outline), so it reads as one object on any background instead of a grey slab. */
+.composer-context-tray {
+  margin: -0.875rem 0.75rem 0;
+  padding: 1.125rem 0.5rem 0.25rem;
+  border: 1px solid var(--chat-composer-contrast-outline, rgb(0 0 0 / 8%));
+  border-top: 0;
+  border-radius: 0 0 0.875rem 0.875rem;
+  background: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--chat-composer-glass-surface, var(--card)) 55%, var(--background)) 94%,
+    transparent
+  );
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  box-shadow: 0 6px 16px -10px rgb(0 0 0 / 35%);
+
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background: color-mix(
+      in srgb,
+      var(--chat-composer-glass-surface, var(--card)) 55%,
+      var(--background)
+    );
+  }
+}
+
+/* Un bouton de ligne porte déjà son libellé : la fiche du fil s'efface tant qu'on le vise. */
+body:has([data-row-action]:hover) [data-slot="tooltip-popup"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Même chose sous la saisie, tant que les libellés sont affichés. */
+body:has(.composer-context-tray:not([data-compact]) button[data-composer-context-control]:hover)
+  [data-slot="tooltip-popup"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Menu « / » : un trait entre skills et commandes, et sous le retour d'une section ouverte. */
+[data-menu-group] + [data-menu-group] {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.25rem;
+}
+
+[data-menu-section="retour"] {
+  margin-bottom: 0.5625rem;
+
+  &::after {
+    position: absolute;
+    inset: auto 0.5rem -0.3125rem;
+    height: 1px;
+    background: var(--border);
+    content: "";
+  }
+}
+
+[data-menu-section] {
+  position: relative;
+  color: var(--muted-foreground);
 }

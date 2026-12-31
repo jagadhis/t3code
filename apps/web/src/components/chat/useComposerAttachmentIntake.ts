@@ -10,6 +10,7 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@t3tools/contracts/chatAttachment";
 import {
+  collectInlineContextIds,
   type ComposerContextReference,
   firstLaterAttachmentPosition,
   stripInlineContextReferences,
@@ -82,7 +83,7 @@ export interface LocalFilePathFallbackEntry {
 
 /**
  * Takes files into the draft: validates and reserves slots, compresses images, inserts
- * their inline chips, folds large pastes into text attachments, and confirms removing a referenced image.
+ * their inline chips, and folds large pastes into text attachments.
  */
 export function useComposerAttachmentIntake(input: {
   readonly activeThreadId: ChatComposerProps["activeThreadId"];
@@ -719,7 +720,12 @@ export function useComposerAttachmentIntake(input: {
         changeQuestionAttachmentPreparation(questionAttachmentTarget, -1);
       return;
     }
+    const image = composerImagesRef.current.find((candidate) => candidate.id === imageId);
+    const referenced = collectInlineContextIds(promptRef.current).includes(
+      image ? imageContextReference(image).contextId : "",
+    );
     removeComposerImageFromDraft(imageId);
+    if (referenced) composerEditorRef.current?.focus();
   };
 
   const foldPastedText = (

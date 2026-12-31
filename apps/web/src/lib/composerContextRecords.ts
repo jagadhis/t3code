@@ -539,6 +539,11 @@ export function previewAnnotationContextRecord(
   };
 }
 
+/** Les images ont leur vignette : elles ne remplissent pas le texte, le placeholder reste. */
+export function onlyHasImages(records: ReadonlyMap<string, { readonly kind: string }>): boolean {
+  return [...records.values()].every((record) => record.kind === "image");
+}
+
 export function imageContextReference(image: ComposerImageAttachment): ComposerContextReference {
   return {
     kind: "image",

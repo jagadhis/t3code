@@ -579,6 +579,8 @@ const LIVE_ACTIVITY_ROW_ID = "live-activity-row";
 
 export type MessagesTimelineRow = MessagesTimelineRowContent & {
   readonly continuesWorkLog?: boolean;
+  /** J3: images read by the work this row sums up, drawn as thumbnails at its end. */
+  readonly viewedImages?: ReadonlyArray<ViewedImage>;
   readonly historyEndOrdinal?: number | undefined;
 };
 
@@ -664,13 +666,6 @@ type MessagesTimelineRowContent =
       /** The group's tool source, so a client can show an icon the provider didn't send. */
       toolSourceKey?: string;
       hasFailure: boolean;
-    }
-  | {
-      /** Images the agent opened in the tool group above, kept visible while the group is collapsed. */
-      kind: "viewed-images";
-      id: string;
-      createdAt: string;
-      images: ReadonlyArray<ViewedImage>;
     }
   | {
       kind: "turn-fold";
@@ -804,15 +799,16 @@ function expandedWorkGroupRow(
   };
 }
 
-function viewedImagesRows(
-  groupId: string,
-  createdAt: string,
+function attachViewedImages(
+  rows: MessagesTimelineRow[],
   groupedEntries: ReadonlyArray<WorkLogEntry>,
-): Array<Extract<MessagesTimelineRow, { kind: "viewed-images" }>> {
-  const images = workEntriesViewedImages(groupedEntries);
-  return images.length === 0
-    ? []
-    : [{ kind: "viewed-images", id: `${groupId}:viewed-images`, createdAt, images }];
+): void {
+  const images = workEntriesViewedImages(groupedEntries).filter(({ pending }) => !pending);
+  const last = rows.at(-1);
+  // An expanded group's details follow its header, which keeps the thumbnails.
+  const index = rows.length - (last?.kind === "work" && last.isExpandedToolGroup ? 2 : 1);
+  const row = rows[index];
+  if (row && images.length > 0) rows[index] = { ...row, viewedImages: images };
 }
 
 export function resolveAssistantMessageCopyState({
@@ -2474,13 +2470,7 @@ export function deriveMessagesTimelineRows(
         ),
       );
     }
-    nextRows.push(
-      ...viewedImagesRows(
-        activeWorkRow.groupId,
-        activeWorkRow.createdAt,
-        activeWorkRow.groupedEntries,
-      ),
-    );
+    attachViewedImages(nextRows, activeWorkRow.groupedEntries);
   };
 
   for (let index = 0; index < timelineEntries.length; index += 1) {
@@ -2523,6 +2513,15 @@ export function deriveMessagesTimelineRows(
         agents: agentsByRun.get(turnFold.runId),
         expanded,
       });
+      if (!expanded && (input.toolCallVisibility ?? "showAll") === "showAll") {
+        const hiddenWork = [...turnFold.hiddenEntryIds].flatMap((id) => {
+          const entry = timelineEntryById.get(id);
+          return entry?.kind === "work" && !collapsedSupersededEntryIds.has(id)
+            ? [entry.entry]
+            : [];
+        });
+        attachViewedImages(nextRows, hiddenWork);
+      }
     }
 
     // A stopped compaction's own divider already says it stopped.
@@ -2794,13 +2793,7 @@ export function deriveMessagesTimelineRows(
             );
           }
         }
-        nextRows.push(
-          ...viewedImagesRows(
-            workGroupId(timelineEntry.id),
-            timelineEntry.createdAt,
-            visibleGroupedEntries,
-          ),
-        );
+        attachViewedImages(nextRows, visibleGroupedEntries);
       }
       index = cursor - 1;
       continue;
@@ -3054,7 +3047,7 @@ export function deriveMessagesTimelineRows(
       if (expanded) {
         nextRows.push(expandedWorkGroupRow(groupId, failedGroupAnchor.createdAt, groupedEntries));
       }
-      nextRows.push(...viewedImagesRows(groupId, failedGroupAnchor.createdAt, groupedEntries));
+      attachViewedImages(nextRows, groupedEntries);
     } else {
       const waitingOn =
         unsettledRunId === null
@@ -3443,6 +3436,15 @@ function sameWorkEntries(a: ReadonlyArray<WorkLogEntry>, b: ReadonlyArray<WorkLo
 
 function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean {
   if (a.kind !== b.kind || a.id !== b.id || a.continuesWorkLog !== b.continuesWorkLog) return false;
+  if (
+    a.viewedImages?.length !== b.viewedImages?.length ||
+    a.viewedImages?.some(({ path, dimensions }, index) => {
+      const next = b.viewedImages?.[index];
+      return path !== next?.path || dimensions !== next.dimensions;
+    })
+  ) {
+    return false;
+  }
 
   switch (a.kind) {
     case "working":
@@ -3505,20 +3507,6 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "proposed-plan":
       return a.proposedPlan === (b as typeof a).proposedPlan;
-
-    case "viewed-images": {
-      const bv = b as typeof a;
-      return (
-        a.createdAt === bv.createdAt &&
-        a.images.length === bv.images.length &&
-        a.images.every(
-          (image, index) =>
-            image.path === bv.images[index]?.path &&
-            image.pending === bv.images[index]?.pending &&
-            image.dimensions === bv.images[index]?.dimensions,
-        )
-      );
-    }
 
     case "html-render": {
       // Tool updates rebuild entries; preserve frames for unchanged pages.

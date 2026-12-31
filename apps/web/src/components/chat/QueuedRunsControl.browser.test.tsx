@@ -117,6 +117,7 @@ function setup() {
 
 const baseProps = {
   canOperateThread: true,
+  skills: [],
   environmentId: "environment:test" as never,
   optimisticMessages: [],
   threadId: "thread:test" as never,
@@ -276,4 +277,29 @@ it("shows model mentions in a queued message as chips", async () => {
   await expect
     .element(page.getByText("model:codex/gpt-6.1", { exact: false }))
     .not.toBeInTheDocument();
+});
+
+it("J3: offers no Send now, by button or shortcut, for a message that names a skill", async () => {
+  setup();
+  const queuedRun = (id: string, text: string) => ({
+    run: { id: RunId.make(`run:${id}`), userMessageId: `message:${id}` },
+    text,
+    attachments: [],
+    stopBlocksPromotion: false,
+  });
+  state.workflow = {
+    activeRun: { id: "run:active" },
+    canPromoteToSteer: true,
+    queuedRuns: [queuedRun("skill", "fais un $j-recap à la fin")],
+  };
+  const ref = createRef<QueuedRunsControlHandle>();
+  await using screen = await renderQueue({ ref, skills: [{ name: "j-recap" }] });
+
+  await expect.element(page.getByText("Sends when this turn ends")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Send now" })).not.toBeInTheDocument();
+  expect(ref.current?.steerNext(false)).toBe(true);
+  expect(state.commandCalls).toBe(0);
+
+  await screen.rerender(<QueuedRunsControl {...baseProps} ref={ref} />);
+  await expect.element(page.getByRole("button", { name: "Send now" })).toBeVisible();
 });
