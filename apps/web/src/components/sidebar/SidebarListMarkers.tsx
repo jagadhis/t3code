@@ -119,7 +119,7 @@ export function SidebarSectionHeader(props: {
   dragging?: boolean;
   isDropTarget?: boolean;
   toggle: { expanded: boolean; onToggle: () => void };
-  /** J3: a button laid over the line, before the count. */
+  /** J3: a button laid over the line, just before the count. */
   action?: ReactNode;
 }) {
   const shelf =
@@ -145,7 +145,16 @@ export function SidebarSectionHeader(props: {
       >
         {props.label}
       </CollapsibleSectionHeader>
-      {props.action}
+      {props.action ? (
+        // Mirrors the header's trailing count and chevron, so the button clears a count of any width.
+        <div className="pointer-events-none absolute inset-y-1 right-0 flex gap-1.5 px-2 text-xs font-medium">
+          <span className="pointer-events-auto flex">{props.action}</span>
+          <span aria-hidden className="invisible font-normal tabular-nums">
+            {props.count}
+          </span>
+          <span aria-hidden className="mx-0.5 w-3" />
+        </div>
+      ) : null}
     </SortableSidebarMarker>
   );
 }

@@ -41,7 +41,7 @@ export function ArchiverClos({ fils }: { readonly fils: ReadonlyArray<Environmen
           aria-busy={enCours}
           disabled={enCours}
           onClick={() => void archiver()}
-          className="absolute inset-y-1 right-12 flex w-6 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring active:bg-foreground/20 disabled:cursor-default disabled:opacity-60"
+          className="flex w-6 cursor-pointer items-center justify-center rounded-md text-sidebar-muted-foreground transition-colors hover:bg-foreground/12 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring active:bg-foreground/20 disabled:cursor-default disabled:opacity-60"
         />
       }
     >
