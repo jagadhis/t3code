@@ -745,10 +745,7 @@ function useSidebarThreads(input: {
             projectExpandedById,
             sidebarFolderExpansionKeys(folder.group),
           );
-          const showAll =
-            !collapsed &&
-            (showAllFolderKeys.has(folder.group.projectKey) ||
-              folder.threads.some((t) => t.group?.name.startsWith("🎛")));
+          const showAll = !collapsed && showAllFolderKeys.has(folder.group.projectKey);
           // A closed folder previews nothing; either way the open thread stays listed.
           const previewCount = collapsed ? 0 : PROJECT_FOLDER_PREVIEW_COUNT;
           const tail = folder.threads.slice(previewCount);
@@ -1657,7 +1654,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         "active",
         projectFolders === null
           ? activeThreads
-          : projectFolders.flatMap((f) => f.threads.filter((t) => t.group?.name.startsWith("🎛"))),
+          : projectFolders.flatMap((f) => f.threads.filter((t) => t.group)),
       ],
       ["working", workingShelfExpanded ? visibleWorkingThreads : []],
       ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
@@ -1668,13 +1665,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreads,
     loadedThreads: threads,
   });
-  const tree = useSubchatTree(groupOutlines, routeRowThreadKey);
-  const visibleKeys = new Set(flatKeys);
-  const orderedThreadKeys = tree.rows.size
-    ? tree.visibleKeys(
-        allOrderedThreadKeys.filter((key) => tree.rows.has(key) || visibleKeys.has(key)),
-      )
-    : flatKeys;
+  const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
+  const { tree, orderedThreadKeys } = useSubchatTree({
+    groups: groupOutlines,
+    outlines,
+    loadedThreads: threads,
+    route: routeRowThreadKey,
+    inFolders: hasProjectFolders,
+    listedKeys: allOrderedThreadKeys,
+    openKeys: flatKeys,
+  });
   // An archived, deleted or filtered row takes its editor along without a blur. End the rename, or
   // the editor would take focus when the row returns.
   if (renamingThreadKey !== null && !orderedThreadKeys.includes(renamingThreadKey)) {
@@ -2642,7 +2642,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         event.activatorEvent instanceof PointerEvent ? event.activatorEvent.clientY : null,
     });
   };
-  const hasProjectFolders = projectFolders !== null && projectFolders.length > 0;
   // Subscribe to draft content only when an otherwise empty sidebar could toggle its empty state.
   const canShowEmptyState =
     showThreadList &&
@@ -2672,18 +2671,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       list.flatMap((thread): SidebarListItem[] => {
         const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
         const outline = outlines.get(key);
-        if (!outline) return [{ kind: "thread", key, section }];
+        // Project folders draw their own active rows, without group headings.
+        if (!outline || (hasProjectFolders && section === "active"))
+          return [{ kind: "thread", key, section }];
+        const group = outline.group.id;
         const branch = tree.order.get(outline.id);
         if (branch)
           return outline.members[0] === thread
-            ? branch.map((key) => ({
-                kind: "thread" as const,
-                key,
-                section,
-                group: outline.group.id,
-              }))
+            ? [
+                { kind: "group", key: outline.id, section, group },
+                ...branch.map((key) => ({ kind: "thread" as const, key, section, group })),
+              ]
             : [];
-        const group = outline.group.id;
         return [
           ...(outline.members[0] === thread
             ? [
@@ -4306,8 +4305,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           section={section}
                           navigationParent={
                             tree.rows.get(threadKey)?.parent ??
-                            (tree.rows.has(threadKey)
-                              ? undefined
+                            (tree.rows.has(threadKey) && folderRow
+                              ? folderRow
                               : (outline?.id ??
                                 folderRow ??
                                 (section === "working" ||
