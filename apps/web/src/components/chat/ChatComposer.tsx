@@ -1487,7 +1487,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const [composerSubmissionError, setComposerSubmissionError] = useState<string | null>(null);
   const [composerMenuAnchor, setComposerMenuAnchor] = useState<HTMLDivElement | null>(null);
   const [hasWrappedPrompt, observeWrappedPrompt] = useComposerMultilinePrompt();
-  const hasMultilinePrompt = prompt.includes("\n") || hasWrappedPrompt;
+  // Wrapping is measured a frame late. Once a long answer is sent the editor is already empty,
+  // and the old measurement would paint the stacked layout for a frame.
+  const shownPrompt = activePendingProgress ? activePendingProgress.customAnswer : prompt;
+  const hasMultilinePrompt = prompt.includes("\n") || (hasWrappedPrompt && shownPrompt !== "");
   const wantsStackedComposer =
     hasMultilinePrompt ||
     composerImages.length > 0 ||

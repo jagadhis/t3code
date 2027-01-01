@@ -15,9 +15,11 @@ import {
   EnvironmentId,
   EventId,
   MessageId,
+  NodeId,
   ProjectId,
   ProviderThreadId,
   RunId,
+  RuntimeRequestId,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts/baseSchemas";
@@ -2035,4 +2037,98 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Revenue");
   // regression: #67468
   await expect.element(page.getByPlaceholder("Add an optional comment...")).toBeVisible();
+});
+
+it("a sent answer stays locked until its question closes", async () => {
+  const history = threadWithHistory("answering", 1);
+  const at = history.items[0]!.updatedAt;
+  const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };
+  const request = {
+    id: RuntimeRequestId.make("rollout"),
+    nodeId: NodeId.make("rollout"),
+    providerTurnId: null,
+    nativeRequestRef: null,
+    kind: "user_input" as const,
+    status: "pending" as const,
+    responseCapability: { type: "message" as const },
+    createdAt: at,
+    resolvedAt: null,
+  };
+  const question = {
+    id: TurnItemId.make("rollout"),
+    threadId: history.id,
+    runId: run.id,
+    nodeId: request.nodeId,
+    providerThreadId: null,
+    providerTurnId: null,
+    nativeItemRef: null,
+    parentItemId: null,
+    ordinal: 99,
+    status: "completed" as const,
+    title: null,
+    startedAt: at,
+    completedAt: at,
+    updatedAt: at,
+    type: "user_input_request" as const,
+    requestId: request.id,
+    questions: [
+      {
+        id: "rollout",
+        header: "Rollout",
+        question: "How should this ship?",
+        options: [{ label: "Incremental", description: "One module at a time" }],
+        multiSelect: false,
+      },
+    ],
+  };
+  const thread = {
+    ...history,
+    runs: [run],
+    items: [...history.items, question],
+    runtimeRequests: [request],
+  };
+  using _environment = installFakeEnvironment([thread], { acceptCommands: true });
+  // The phone layout shows a second Submit button.
+  await page.viewport(1280, 800);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const editor = page.getByTestId("composer-editor");
+  await expect.element(page.getByRole("button", { name: /^Submit/ })).toBeVisible();
+  await userEvent.click(editor);
+  const answer = "Ship it in two steps, the riskier half first.";
+  await insertText(answer);
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands()).toContainEqual(
+      expect.objectContaining({ type: "runtime-request.respond" }),
+    ),
+  );
+  // A later update shows, so the acceptance was handled; the question's own event is still due.
+  const reply = history.items[1]!;
+  if (reply.type !== "assistant_message") throw new Error("Expected an assistant reply");
+  pushThreadEvent({
+    id: EventId.make("still-working"),
+    type: "turn-item.updated",
+    threadId: thread.id,
+    occurredAt: at,
+    payload: {
+      ...reply,
+      id: TurnItemId.make("still-working"),
+      messageId: MessageId.make("still-working"),
+      ordinal: 100,
+      text: "Still working",
+    },
+  });
+  await expect.element(page.getByText("Still working")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Submitting..." })).toBeDisabled();
+  await expect.element(editor).toHaveAttribute("contenteditable", "false");
+
+  pushThreadEvent({
+    id: EventId.make("rollout-resolved"),
+    type: "runtime-request.updated",
+    threadId: thread.id,
+    occurredAt: at,
+    payload: { ...request, status: "resolved", resolvedAt: at, answers: { rollout: answer } },
+  });
+  await expect.element(page.getByText("How should this ship?")).not.toBeInTheDocument();
+  await expect.element(editor).toHaveAttribute("contenteditable", "true");
 });

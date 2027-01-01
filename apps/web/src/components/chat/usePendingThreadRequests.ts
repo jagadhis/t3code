@@ -420,6 +420,9 @@ export function usePendingThreadRequests(input: {
     setRespondingUserInputRequestIds((existing) =>
       existing.includes(requestId) ? existing : [...existing, requestId],
     );
+    // The server's acceptance can land before the event that closes the question. Until that
+    // event, an accepted answer stays locked instead of turning editable again for a moment.
+    let accepted = false;
     const prepareAndRespond = async () => {
       const attachmentsByQuestionId = new Map<string, UserInputAttachments[string]>();
       const providerAnswers = { ...answers };
@@ -508,6 +511,7 @@ export function usePendingThreadRequests(input: {
             : {}),
         },
       });
+      accepted = result._tag === "Success";
       if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
         const error = squashAtomCommandFailure(result);
         setThreadError(
@@ -519,6 +523,7 @@ export function usePendingThreadRequests(input: {
     };
     return prepareAndRespond().finally(() => {
       userInputResponsesInFlight.current.delete(responseKey);
+      if (accepted) return;
       setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
     });
   };
@@ -540,7 +545,9 @@ export function usePendingThreadRequests(input: {
         thrownErrorMessage(error, m) ?? m(msg("Failed to dismiss the question.")),
       );
     }
-    setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
+    if (result._tag === "Failure") {
+      setRespondingUserInputRequestIds((existing) => existing.filter((id) => id !== requestId));
+    }
     return result;
   };
   const onDismissUserInputStable = useStableCallback(onDismissUserInput);
