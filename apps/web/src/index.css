@@ -777,6 +777,9 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility visible-animate-spin {
   animation: var(--animate-spin);
+  /* About 15 redraws a second, here and in the shimmer below: these run for as long as a thread
+     works, and at the display's full rate they keep the GPU busy the whole time. */
+  animation-timing-function: steps(15);
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 }
@@ -830,7 +833,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
     transparent 100%
   );
   mask-repeat: no-repeat;
-  animation: live-activity-focus 2.2s linear infinite;
+  animation: live-activity-focus 2.2s steps(33) infinite;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 
@@ -843,7 +846,7 @@ html[data-mobile-composer-route-transition="true"]::view-transition-old(t3-mobil
 
 @utility live-activity-focus-counter {
   width: 100%;
-  animation: live-activity-focus-counter 2.2s linear infinite;
+  animation: live-activity-focus-counter 2.2s steps(33) infinite;
   animation-play-state: var(--visible-animation-state, paused);
   will-change: var(--visible-animation-will-change, auto);
 
