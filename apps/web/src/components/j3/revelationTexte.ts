@@ -41,6 +41,8 @@ function lireTextes(corps: HTMLElement) {
  */
 export function creerRevelation(defilant: HTMLElement) {
   const ecritures = new Map<string, Ecriture>();
+  /** La liste démonte les lignes loin de l'écran : à leur retour, elles sont déjà lues. */
+  const dejaVues = new Set<string>();
   const surbrillances = "highlights" in CSS ? NOMS.map(() => new Highlight()) : null;
   let image = 0;
   let quand = 0;
@@ -144,7 +146,10 @@ export function creerRevelation(defilant: HTMLElement) {
       ecriture.dureeLigne -= secondes;
       // Les dernières lettres finissent d'apparaître même pendant l'attente.
       if (ecriture.pause <= 0 || ecriture.ecrit >= ecriture.total) {
-        ecriture.ecrit += ecriture.vitesse * secondes;
+        ecriture.ecrit = Math.min(
+          ecriture.total + FONDU,
+          ecriture.ecrit + ecriture.vitesse * secondes,
+        );
       }
     }
     image = peindreTout() ? requestAnimationFrame(avancer) : 0;
@@ -166,7 +171,11 @@ export function creerRevelation(defilant: HTMLElement) {
     // En arrière-plan, plus aucune image n'est dessinée : le texte resterait caché.
     if (!etat.anime || document.hidden) {
       if (image !== 0) toutMontrer();
-      if (!etat.anime) return;
+      if (!etat.anime) {
+        // Ce qui arrive pendant la pause s'affiche tout de suite : ne pas le cacher à la reprise.
+        for (const ecriture of ecritures.values()) ecriture.ecrit = Number.POSITIVE_INFINITY;
+        return;
+      }
     }
     const maintenant = performance.now();
     const lignes = [...defilant.querySelectorAll<HTMLElement>('[data-message-role="assistant"]')]
@@ -184,7 +193,8 @@ export function creerRevelation(defilant: HTMLElement) {
       const { textes, total } = lireTextes(corps);
       const termine = !corps.hasAttribute("data-streaming");
       if (!connue) {
-        const cache = etat.arrivees.has(id) && !document.hidden;
+        const cache = etat.arrivees.has(id) && !dejaVues.has(id) && !document.hidden;
+        dejaVues.add(id);
         ecritures.set(id, {
           corps,
           textes,
@@ -208,7 +218,6 @@ export function creerRevelation(defilant: HTMLElement) {
       }
       const grandi = total > connue.total;
       if (grandi || termine !== connue.termine) {
-        if (grandi) connue.ecrit = Math.min(connue.ecrit, connue.total);
         connue.vitesseVoulue = vitesseDEcriture({
           reste: total - connue.ecrit,
           ecartMs: connue.recuLe === null ? null : maintenant - connue.recuLe,
@@ -219,7 +228,8 @@ export function creerRevelation(defilant: HTMLElement) {
       }
       connue.textes = textes;
       connue.total = total;
-      if (document.hidden) connue.ecrit = total + FONDU;
+      // La plume ne recule jamais : des lettres déjà nettes pâliraient à chaque paragraphe reçu.
+      connue.ecrit = document.hidden ? total + FONDU : Math.min(connue.ecrit, total + FONDU);
       change = true;
     }
     for (const [id, ecriture] of ecritures) {
@@ -245,6 +255,7 @@ export function creerRevelation(defilant: HTMLElement) {
     oublier: () => {
       toutMontrer();
       ecritures.clear();
+      dejaVues.clear();
       reponse = null;
     },
     vientDeMoi: ({ type, target }: MutationRecord) =>

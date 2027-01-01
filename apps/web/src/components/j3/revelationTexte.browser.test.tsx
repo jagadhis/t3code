@@ -68,6 +68,74 @@ describe("réponse qui s'écrit", () => {
   });
 });
 
+const apresRendu = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+/** Lettres déjà nettes : tout ce qui précède la première surbrillance. */
+function lettresNettes(corps: HTMLElement) {
+  let nettes = corps.textContent!.length;
+  for (const nom of ["j3-attente", "j3-fondu-1", "j3-fondu-2", "j3-fondu-3"]) {
+    for (const plage of CSS.highlights.get(nom) ?? []) {
+      const avant = new Range();
+      avant.setStart(corps, 0);
+      avant.setEnd(plage.startContainer, plage.startOffset);
+      nettes = Math.min(nettes, avant.toString().length);
+    }
+  }
+  return nettes;
+}
+
+describe("texte déjà lu", () => {
+  it("reste net quand le paragraphe suivant arrive", async () => {
+    using fil = monter(etat(["r"]));
+    const corps = fil.repondre(PHRASE);
+    await expect.poll(() => corps.dataset.revelation).toBe("");
+    await expect.poll(() => corps.dataset.revelation, { timeout: 5_000 }).toBeUndefined();
+
+    const suite = document.createElement("p");
+    suite.textContent = PHRASE.repeat(3);
+    corps.append(suite);
+    await expect.poll(() => corps.dataset.revelation).toBe("");
+    expect(lettresNettes(corps)).toBeGreaterThanOrEqual(PHRASE.length);
+  });
+
+  it("ne se réécrit pas quand la réponse sort de la liste puis y revient", async () => {
+    using fil = monter(etat(["r"]));
+    const corps = fil.repondre(PHRASE.repeat(4));
+    await expect.poll(() => corps.dataset.revelation).toBe("");
+    await expect.poll(() => corps.dataset.revelation, { timeout: 5_000 }).toBeUndefined();
+    const ligne = corps.parentElement!;
+    const hauteur = corps.offsetHeight;
+
+    ligne.remove();
+    await apresRendu();
+    fil.defilant.append(ligne);
+    await apresRendu();
+    expect(corps.dataset.revelation).toBeUndefined();
+    expect(corps.offsetHeight).toBe(hauteur);
+  });
+
+  it("reste affiché quand il est arrivé pendant une pause de l'animation", async () => {
+    let anime = true;
+    using fil = monter({
+      ...etat(["r"]),
+      get anime() {
+        return anime;
+      },
+    });
+    const corps = fil.repondre(PHRASE);
+    await expect.poll(() => corps.dataset.revelation).toBe("");
+    anime = false;
+    const suite = document.createElement("p");
+    suite.textContent = PHRASE.repeat(3);
+    corps.append(suite);
+    await apresRendu();
+    anime = true;
+    corps.append(document.createElement("p"));
+    await apresRendu();
+    expect(lettresNettes(corps)).toBe(corps.textContent!.length);
+  });
+});
+
 describe("suivi du bas", () => {
   it("descend sans à-coup, et laisse la main au premier geste", async () => {
     using fil = monter(etat([]));
